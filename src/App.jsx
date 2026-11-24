@@ -1,5 +1,5 @@
 import React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
@@ -9,7 +9,13 @@ import { supabase, isConfigured } from './supabase';
 
 const initials = (name='') => name.trim().slice(0, 1) || '؟';
 const prettyDate = (value) => new Date(value).toLocaleDateString('fa-IR');
-const messageOf = (error) => error?.message || 'مشکلی رخ داد. دوباره تلاش کنید.';
+const messageOf = (error) => {
+  if (error?.code === 'over_email_send_rate_limit') return 'محدودیت ارسال ایمیل Supabase فعال شده است. لطفاً کمی صبر کنید و دوباره تلاش کنید؛ برای استفاده پایدار، سرویس SMTP اختصاصی تنظیم کنید.';
+  if (error?.code === 'over_request_rate_limit' || error?.status === 429) return 'تعداد درخواست‌ها بیش از حد مجاز است. چند دقیقه صبر کنید و دوباره تلاش کنید.';
+  if (error?.code === 'user_already_exists') return 'این ایمیل قبلاً ثبت‌نام کرده است. از بخش ورود استفاده کنید.';
+  if (error?.message === 'Invalid login credentials') return 'ایمیل یا رمز عبور صحیح نیست.';
+  return error?.message || 'مشکلی رخ داد. دوباره تلاش کنید.';
+};
 
 function App() {
   const [session, setSession] = useState(null);
@@ -21,7 +27,7 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const authRequestInFlight = useRef(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [form, setForm] = useState({ name: '', members: '', description: '' });
   const [pdf, setPdf] = useState(null);
@@ -65,6 +71,8 @@ function App() {
 
   async function handleAuth(e) {
     e.preventDefault();
+    if (authRequestInFlight.current) return;
+    authRequestInFlight.current = true;
     setBusy(true);
     try {
       if (authMode === 'signup') {
@@ -81,7 +89,10 @@ function App() {
         setSession(data.session);
       }
     } catch (e) { notify(messageOf(e), 'error'); }
-    finally { setBusy(false); }
+    finally {
+      authRequestInFlight.current = false;
+      setBusy(false);
+    }
   }
 
   async function signOut() {
@@ -233,12 +244,12 @@ function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy}) {
     <div className="auth-brand"><div className="brand-mark"><Users/></div><b>تیم‌یار</b><span>مدیریت هوشمند تیم‌ها</span></div>
     <div className="auth-card"><div className="auth-icon"><ShieldCheck size={27}/></div><span className="eyebrow">به تیم‌یار خوش آمدید</span><h1>{authMode==='login'?'ورود به حساب کاربری':'ساخت حساب کاربری'}</h1><p>{authMode==='login'?'برای ادامه وارد فضای کاری خود شوید.':'حساب خود را بسازید و اولین تیم را ثبت کنید.'}</p>
       <form onSubmit={handleAuth} className="auth-form">
-        {authMode==='signup' && <label>نام و نام خانوادگی<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="نام شما"/></label>}
-        <label>ایمیل<input type="email" required value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="name@example.com" dir="ltr"/></label>
-        <label>رمز عبور<input type="password" minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/></label>
+        {authMode==='signup' && <label>نام و نام خانوادگی<input disabled={busy} required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="نام شما"/></label>}
+        <label>ایمیل<input disabled={busy} type="email" required value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="name@example.com" dir="ltr"/></label>
+        <label>رمز عبور<input disabled={busy} type="password" minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/></label>
         <button className="primary-btn auth-submit" disabled={busy}>{busy?'لطفاً صبر کنید':authMode==='login'?'ورود به تیم‌یار':'ثبت‌نام و ایجاد حساب'}</button>
       </form>
-      <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
+      <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button disabled={busy} onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
     </div><div className="auth-foot">امن، ساده و همیشه در دسترس <span>✦</span></div>
   </div>;
 }
