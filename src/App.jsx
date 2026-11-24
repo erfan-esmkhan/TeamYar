@@ -174,6 +174,13 @@ function App() {
         <div className="sidebar-help"><Sparkles size={18}/><b>همکاری بهتر، ساده‌تر</b><p>همه فایل‌ها و اعضای تیم‌ها در یک فضای منظم.</p></div>
         <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
         <div className="side-foot">ساخته‌شده با ♥ برای همکاری بهتر</div>
+        <div className="creator-nav">
+          <span>طراحی و توسعه توسط</span><b>عرفان اسم‌خانی</b>
+          <div className="creator-links">
+            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer" aria-label="اینستاگرام"><span>Instagram</span></a>
+            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="گیت‌هاب"><span>GitHub</span></a>
+          </div>
+        </div>
       </aside>
       {mobileNav && <div className="nav-scrim" onClick={() => setMobileNav(false)}/>}
       <main className="main-area">
@@ -208,9 +215,16 @@ function App() {
           <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>نمایش اطلاعات، اعضا و فایل PDF تمام تیم‌های ثبت‌شده برای کاربران واردشده</p></div><span className="count-pill">{filtered.length} تیم</span></div>
           <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" onClick={() => setShowForm(true)}><Plus size={17}/> تیم جدید</button></div>
           {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
-            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} master={master} canOpenPdf={true} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
+            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} canDelete={master || team.owner_id === session.user.id} canOpenPdf={true} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
         </section>
-        <footer className="footer">© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</footer>
+        <footer className="footer">
+          <div>© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</div>
+          <div className="footer-credit">طراحی و توسعه توسط <strong>عرفان اسم‌خانی</strong></div>
+          <div className="footer-socials">
+            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer"><span>@erfan.esmkhani</span></a>
+            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer"><span>GitHub</span></a>
+          </div>
+        </footer>
       </main>
 
       {showForm && <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget && setShowForm(false)}><div className="modal">
@@ -232,7 +246,7 @@ function Stat({icon,label,value,color,text}) {
   return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><span>{label}</span><strong className={text?'stat-text':''}>{value}</strong></div></div>;
 }
 
-function TeamCard({team, master, canOpenPdf, onPdf, onDelete}) {
+function TeamCard({team, canDelete, canOpenPdf, onPdf, onDelete}) {
   const members = team.members || [];
   return <article className="team-card">
     <div className="team-card-top"><div className="team-symbol"><Users size={22}/></div><span className="status"><i/> ثبت‌شده</span></div>
@@ -240,8 +254,8 @@ function TeamCard({team, master, canOpenPdf, onPdf, onDelete}) {
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
     <div className="members-row">{members.length ? <div className="member-name-list">{members.map((m,i)=><span className="member-name-chip" key={`${m}-${i}`}><UserRound size={13}/>{m}</span>)}</div> : <small>عضوی ثبت نشده</small>}</div>
     <div className="card-divider"/>
-    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
-    {master && <div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
+    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{canDelete && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
+    {<div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
   </article>;
 }
 
@@ -256,7 +270,10 @@ function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy,notice}) 
         <button className="primary-btn auth-submit" disabled={busy}>{busy?'لطفاً صبر کنید':authMode==='login'?'ورود به تیم‌یار':'ثبت‌نام و ایجاد حساب'}</button>
       </form>
       <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button disabled={busy} onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
-    </div><div className="auth-foot">امن، ساده و همیشه در دسترس <span>✦</span></div>
+    </div><div className="auth-foot">طراحی و توسعه توسط <b>عرفان اسم‌خانی</b> ·
+      <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer">@erfan.esmkhani</a> ·
+      <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer">GitHub</a>
+    </div>
     {notice && <div className={`toast ${notice.type}`} role="status" aria-live="polite"><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
   </div>;
 }
