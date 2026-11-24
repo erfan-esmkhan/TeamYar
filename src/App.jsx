@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
-  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, Instagram, Github, Camera
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, Instagram, Github, Camera, Settings, KeyRound, Save
 } from 'lucide-react';
 import { supabase, isConfigured } from './supabase';
 
@@ -36,9 +36,15 @@ function App() {
   const [form, setForm] = useState({ name: '', members: '', description: '' });
   const [pdf, setPdf] = useState(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [activePage, setActivePage] = useState('dashboard');
+  const [accountForm, setAccountForm] = useState({ fullName: '', password: '', confirmPassword: '' });
   const avatarInputRef = useRef(null);
 
   const master = profile?.role === 'master';
+
+  useEffect(() => {
+    if (profile) setAccountForm(old => ({ ...old, fullName: profile.full_name || '' }));
+  }, [profile?.id, profile?.full_name]);
   const myTeam = teams.find(team => team.owner_id === session?.user?.id);
 
   useEffect(() => {
@@ -129,6 +135,29 @@ function App() {
     } catch (e) { notify(messageOf(e), 'error'); }
     finally { setAvatarBusy(false); if (avatarInputRef.current) avatarInputRef.current.value = ''; }
   }
+  async function saveAccountSettings(e) {
+    e.preventDefault();
+    const fullName = accountForm.fullName.trim();
+    if (!fullName) return notify('نام خود را وارد کنید.', 'error');
+    if (accountForm.password && accountForm.password.length < 6) return notify('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'error');
+    if (accountForm.password !== accountForm.confirmPassword) return notify('تکرار رمز عبور با رمز جدید یکسان نیست.', 'error');
+    setBusy(true);
+    try {
+      if (fullName !== (profile?.full_name || '')) {
+        const { error } = await supabase.from('profiles').update({ full_name: fullName }).eq('id', session.user.id);
+        if (error) throw error;
+        setProfile(old => ({ ...old, full_name: fullName }));
+      }
+      if (accountForm.password) {
+        const { error } = await supabase.auth.updateUser({ password: accountForm.password });
+        if (error) throw error;
+      }
+      setAccountForm(old => ({ ...old, password: '', confirmPassword: '' }));
+      notify('اطلاعات حساب با موفقیت به‌روزرسانی شد.');
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setBusy(false); }
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     setSession(null);
@@ -197,10 +226,11 @@ function App() {
       <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
         <div className="brand"><div className="brand-mark"><Users size={23}/></div><div><b>تیم‌یار</b><small>مدیریت هوشمند تیم‌ها</small></div></div>
         <div className="side-label">فضای کاری</div>
-        <button className="nav-item active"><LayoutDashboard size={18}/> داشبورد</button>
+        <button className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`} onClick={() => { setActivePage('dashboard'); setMobileNav(false); }}><LayoutDashboard size={18}/> داشبورد</button>
         <button className="nav-item" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam && !master ? "شما یک تیم ثبت کرده‌اید" : "ثبت تیم جدید"}</button>
         <div className="side-spacer"/>
         <div className="sidebar-help"><Sparkles size={18}/><b>همکاری بهتر، ساده‌تر</b><p>همه فایل‌ها و اعضای تیم‌ها در یک فضای منظم.</p></div>
+        <button className={`nav-item ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNav(false); }}><Settings size={18}/> تنظیمات حساب</button>
         <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
         <div className="side-foot">ساخته‌شده با ♥ برای همکاری بهتر</div>
         <div className="creator-nav">
@@ -215,7 +245,7 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
-          <div><div className="breadcrumb">فضای کاری <span>/</span> داشبورد</div><div className="top-title">داشبورد</div></div>
+          <div><div className="breadcrumb">فضای کاری <span>/</span> {activePage === 'settings' ? 'تنظیمات حساب' : 'داشبورد'}</div><div className="top-title">{activePage === 'settings' ? 'تنظیمات حساب' : 'داشبورد'}</div></div>
           <div className="top-user">
             <button className="avatar avatar-edit" type="button" onClick={() => avatarInputRef.current?.click()} title="تغییر تصویر پروفایل" disabled={avatarBusy}>{profile?.avatar_path ? <img src={avatarUrl(profile.avatar_path)} alt="تصویر پروفایل"/> : <><Camera size={16}/><span>{initials(profile?.full_name)}</span></>}<i><Camera size={11}/></i></button><input ref={avatarInputRef} className="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => uploadAvatar(e.target.files?.[0])}/>
             <div className="user-meta"><b>{profile?.full_name || session.user.email}</b><span>{master ? 'مدیر کل' : 'کاربر عادی'}</span></div>
@@ -223,6 +253,7 @@ function App() {
           </div>
         </header>
 
+        {activePage === 'settings' ? <AccountSettings profile={{...profile, email: session.user.email}} form={accountForm} setForm={setAccountForm} onSubmit={saveAccountSettings} busy={busy}/> : <>
         <section className="welcome-card">
           <div className="welcome-content">
             <span className="eyebrow"><Sparkles size={14}/> فضای اختصاصی شما</span>
@@ -254,6 +285,7 @@ function App() {
             <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="GitHub" title="erfan-esmkhan"><Github size={20}/></a>
           </div>
         </footer>
+        </>}
       </main>
 
       {showForm && <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget && setShowForm(false)}><div className="modal">
@@ -269,6 +301,32 @@ function App() {
       {notice && <div className={`toast ${notice.type}`} role="status" aria-live="polite"><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
     </div>
   );
+}
+
+
+function AccountSettings({ profile, form, setForm, onSubmit, busy }) {
+  return <section className="account-settings-page">
+    <div className="settings-intro">
+      <div className="settings-icon"><Settings size={25}/></div>
+      <div><span className="eyebrow">PERSONAL SETTINGS</span><h1>تنظیمات حساب کاربری</h1><p>نام نمایشی و رمز عبور حساب خود را از این بخش مدیریت کنید.</p></div>
+    </div>
+    <form className="settings-card" onSubmit={onSubmit}>
+      <div className="settings-section-title"><UserRound size={18}/><div><b>اطلاعات شخصی</b><small>نامی که در تیم‌یار نمایش داده می‌شود</small></div></div>
+      <label className="settings-field">نام و نام خانوادگی
+        <input value={form.fullName} onChange={e => setForm(old => ({ ...old, fullName: e.target.value }))} placeholder="نام خود را وارد کنید" maxLength={80} required/>
+      </label>
+      <div className="settings-readonly"><span>ایمیل حساب</span><b>{profile?.email || 'ایمیل ثبت‌شده'}</b><small>ایمیل حساب در این بخش قابل تغییر نیست.</small></div>
+      <div className="settings-divider"/>
+      <div className="settings-section-title"><KeyRound size={18}/><div><b>تغییر رمز عبور</b><small>اگر قصد تغییر رمز ندارید، فیلدها را خالی بگذارید</small></div></div>
+      <label className="settings-field">رمز عبور جدید
+        <input type="password" autoComplete="new-password" value={form.password} onChange={e => setForm(old => ({ ...old, password: e.target.value }))} placeholder="حداقل ۶ کاراکتر" minLength={6}/>
+      </label>
+      <label className="settings-field">تکرار رمز عبور جدید
+        <input type="password" autoComplete="new-password" value={form.confirmPassword} onChange={e => setForm(old => ({ ...old, confirmPassword: e.target.value }))} placeholder="رمز عبور جدید را دوباره وارد کنید"/>
+      </label>
+      <div className="settings-actions"><button className="primary-btn" disabled={busy}><Save size={17}/>{busy ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button></div>
+    </form>
+  </section>;
 }
 
 function Stat({icon,label,value,color,text}) {
