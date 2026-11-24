@@ -72,3 +72,25 @@
 .loading-screen .loader{width:38px;height:38px;margin-top:13px;border-width:3px}
 .loading-screen .loading-brand>span{font-size:11px;color:#aab5ce}
 @keyframes loadingFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+
+/* Dedicated account settings page */
+.account-settings-page{max-width:820px;margin:38px auto 70px}
+.settings-intro{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+.settings-icon{width:58px;height:58px;flex:0 0 58px;border-radius:18px;display:grid;place-items:center;color:#b8adff;background:linear-gradient(145deg,#8272ff30,#56a5ff18);border:1px solid #8d7cff40}
+.settings-intro h1{font-size:21px;margin:5px 0}
+.settings-intro p{font-size:11px;color:var(--muted);margin:0;line-height:1.9}
+.settings-card{padding:25px;background:linear-gradient(145deg,#141f35,#111a2c);border:1px solid var(--line);border-radius:19px;display:grid;gap:16px}
+.settings-section-title{display:flex;align-items:center;gap:11px;color:#a99aff}
+.settings-section-title>div{display:grid;gap:3px}
+.settings-section-title b{font-size:13px;color:#e4e9f7}
+.settings-section-title small{font-size:10px;color:#8792ad;font-weight:400}
+.settings-field{display:grid;gap:8px;font-size:11px;color:#cbd4e8;font-weight:600}
+.settings-field input{width:100%;border:1px solid #ffffff18;background:#0d1628;border-radius:10px;padding:12px;color:#edf0fb;outline:0;font-size:12px}
+.settings-field input:focus{border-color:#8a78ff88}
+.settings-readonly{display:grid;gap:5px;padding:13px;border-radius:11px;background:#ffffff06;border:1px solid var(--line)}
+.settings-readonly span,.settings-readonly small{font-size:10px;color:#8792ad}
+.settings-readonly b{font-size:12px;color:#cbd5e8;direction:ltr;text-align:right}
+.settings-divider{height:1px;background:var(--line);margin:5px 0}
+.settings-actions{display:flex;justify-content:flex-start;margin-top:5px}
+@media(max-width:760px){.account-settings-page{margin:25px auto 45px}.settings-card{padding:18px}.settings-intro h1{font-size:18px}}
