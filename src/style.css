@@ -12,3 +12,11 @@
 @media(max-width:1150px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.main-area{padding:0 25px}.stats-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){.sidebar{transform:translateX(105%);transition:.25s}.sidebar.open{transform:translateX(0)}.nav-scrim{display:block;position:fixed;inset:0;background:#0009;z-index:15}.main-area{margin-right:0;padding:0 17px}.topbar{height:75px}.mobile-menu{display:grid}.topbar>div:first-of-type{margin-left:auto;margin-right:10px}.top-user{gap:7px}.user-meta{display:none}.welcome-card{padding:24px 20px;min-height:195px}.welcome-card h1{font-size:19px}.welcome-art{width:120px;transform:scale(.75);margin-left:-15px}.float-card{display:none}.stats-grid{gap:9px}.stat-card{padding:13px;gap:9px}.stat-icon{width:37px;height:37px}.stat-card span{font-size:9px}.stat-card strong{font-size:19px}.team-grid{grid-template-columns:1fr}.content-section{margin-top:27px}.toolbar{gap:7px}.outline-btn{padding:10px}.section-heading h2{font-size:15px}.role-pill{font-size:9px}.auth-card{padding:25px}}
 @media(max-width:390px){.welcome-art{display:none}.stats-grid{grid-template-columns:1fr 1fr}.stat-card{padding:10px}.stat-card strong{font-size:17px}.role-pill{display:none}}
+
+/* Refined feedback notifications */
+.toast{max-width:min(440px,calc(100vw - 32px));line-height:1.9;animation:toastEnter .32s cubic-bezier(.2,.8,.2,1);backdrop-filter:blur(16px);border-radius:15px;padding:14px 17px;gap:11px}
+.toast>span{width:30px;height:30px;flex:0 0 30px;border-radius:10px;background:#45c99a20;display:grid;place-items:center;color:#65dfad}
+.toast.error>span{background:#ed778820;color:#ff9aa8}
+.toast svg{width:17px;height:17px}
+.private-file-hint{font-size:9px;color:#8995b0;background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+@keyframes toastEnter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
