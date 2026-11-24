@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
-  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, EyeOff, Instagram, Github, Camera, Settings, KeyRound, Save
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, EyeOff, Instagram, Github, Camera, Settings, KeyRound, Save, Pencil
 } from 'lucide-react';
 import { supabase, isConfigured } from './supabase';
 
@@ -28,6 +28,9 @@ function App() {
   const [authMode, setAuthMode] = useState('login');
   const [auth, setAuth] = useState({ email: '', password: '', name: '' });
   const [showForm, setShowForm] = useState(false);
+  const [editingTeam, setEditingTeam] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', members: '', description: '' });
+  const [editPdf, setEditPdf] = useState(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -222,6 +225,56 @@ function App() {
     finally { setBusy(false); }
   }
 
+  function startEditTeam(team) {
+    if (!master) return notify('فقط مستر اجازه ویرایش اطلاعات تیم‌ها را دارد.', 'error');
+    setEditingTeam(team);
+    setEditForm({ name: team.name || '', members: (team.members || []).join('\n'), description: team.description || '' });
+    setEditPdf(null);
+  }
+
+  async function updateTeam(e) {
+    e.preventDefault();
+    if (!master || !editingTeam) return;
+    if (!editForm.name.trim()) return notify('نام تیم را وارد کنید.', 'error');
+    if (editPdf && (editPdf.type !== 'application/pdf' || editPdf.size > 15 * 1024 * 1024))
+      return notify('فقط PDF با حجم حداکثر ۱۵ مگابایت مجاز است.', 'error');
+    setBusy(true);
+    let newPath = null;
+    try {
+      if (editPdf) {
+        const safeName = editPdf.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        newPath = `${session.user.id}/${editingTeam.id}/${Date.now()}-${safeName}`;
+        const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(newPath, editPdf, {
+          contentType: 'application/pdf', upsert: false
+        });
+        if (uploadError) throw uploadError;
+      }
+      const members = editForm.members.split('\n').map(x => x.trim()).filter(Boolean);
+      const updates = {
+        name: editForm.name.trim(),
+        members,
+        description: editForm.description.trim(),
+        ...(newPath ? { pdf_path: newPath } : {})
+      };
+      const { error } = await supabase.from('teams').update(updates).eq('id', editingTeam.id);
+      if (error) {
+        if (newPath) await supabase.storage.from('team-pdfs').remove([newPath]);
+        throw error;
+      }
+      if (newPath && editingTeam.pdf_path) {
+        const { error: removeError } = await supabase.storage.from('team-pdfs').remove([editingTeam.pdf_path]);
+        if (removeError) console.warn('Old PDF could not be removed:', removeError.message);
+      }
+      setEditingTeam(null);
+      setEditPdf(null);
+      notify('اطلاعات تیم با موفقیت ویرایش شد.');
+      await loadWorkspace();
+    } catch (e) {
+      if (newPath) await supabase.storage.from('team-pdfs').remove([newPath]);
+      notify(messageOf(e), 'error');
+    } finally { setBusy(false); }
+  }
+
   async function openPdf(team) {
     const { data, error } = await supabase.storage.from('team-pdfs').createSignedUrl(team.pdf_path, 60);
     if (error) return notify(messageOf(error), 'error');
@@ -304,7 +357,7 @@ function App() {
           <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{master ? "حساب مدیر کل امکان ثبت نامحدود تیم را دارد." : myTeam ? "شما قبلاً تیم خود را ثبت کرده‌اید؛ هر حساب عادی فقط یک تیم می‌تواند ثبت کند." : "هر حساب عادی امکان ثبت فقط یک تیم را دارد."} نمایش اطلاعات، اعضا و فایل PDF تیم‌ها برای کاربران واردشده.</p></div><span className="count-pill">{filtered.length} تیم</span></div>
           <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={17}/> {myTeam && !master ? "ثبت تیم انجام شده" : "تیم جدید"}</button></div>
           {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && (!myTeam || master) && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
-            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} canDelete={master || team.owner_id === session.user.id} canOpenPdf={true} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
+            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} canDelete={master || team.owner_id === session.user.id} canEdit={master} canOpenPdf={true} onPdf={openPdf} onEdit={startEditTeam} onDelete={deleteTeam}/>) }</div>}
         </section>
         <footer className="footer">
           <div>© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</div>
@@ -325,6 +378,16 @@ function App() {
           <label>توضیحات <small>اختیاری</small><textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="توضیح کوتاهی درباره پروژه یا فعالیت تیم..." rows={3}/></label>
           <label className="upload-label">فایل PDF تیم <span>*</span><input type="file" accept="application/pdf,.pdf" onChange={e=>setPdf(e.target.files?.[0] || null)}/><div className="upload-box"><UploadCloud size={26}/><b>{pdf ? pdf.name : 'برای انتخاب فایل کلیک کنید'}</b><small>PDF · حداکثر ۱۵ مگابایت</small></div></label>
           <div className="form-actions"><button type="button" className="outline-btn" onClick={()=>setShowForm(false)}>انصراف</button><button disabled={busy} className="primary-btn">{busy ? 'در حال ثبت...' : <><Plus size={17}/> ثبت تیم</>}</button></div>
+        </form>
+      </div></div>}
+      {editingTeam && <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget && !busy && setEditingTeam(null)}><div className="modal">
+        <div className="modal-head"><div><span className="eyebrow">مدیریت تیم</span><h2>ویرایش اطلاعات گروه</h2></div><button className="icon-btn" disabled={busy} onClick={()=>setEditingTeam(null)}><X/></button></div>
+        <form onSubmit={updateTeam} className="team-form">
+          <label>نام تیم <span>*</span><input value={editForm.name} onChange={e=>setEditForm({...editForm,name:e.target.value})} required maxLength={80}/></label>
+          <label>اعضای تیم <small>هر عضو را در یک خط بنویسید</small><textarea value={editForm.members} onChange={e=>setEditForm({...editForm,members:e.target.value})} rows={5}/></label>
+          <label>توضیحات <small>اختیاری</small><textarea value={editForm.description} onChange={e=>setEditForm({...editForm,description:e.target.value})} rows={3}/></label>
+          <label className="upload-label">جایگزینی فایل PDF <small>در صورت عدم انتخاب، فایل فعلی حفظ می‌شود</small><input type="file" accept="application/pdf,.pdf" onChange={e=>setEditPdf(e.target.files?.[0] || null)}/><div className="upload-box"><UploadCloud size={26}/><b>{editPdf ? editPdf.name : 'برای انتخاب PDF جدید کلیک کنید'}</b><small>PDF · حداکثر ۱۵ مگابایت</small></div></label>
+          <div className="form-actions"><button type="button" className="outline-btn" disabled={busy} onClick={()=>setEditingTeam(null)}>انصراف</button><button disabled={busy} className="primary-btn">{busy ? 'در حال ذخیره...' : <><Save size={17}/> ذخیره تغییرات</>}</button></div>
         </form>
       </div></div>}
       {notice && <div className={`toast ${notice.type}`} role="status" aria-live="polite"><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
@@ -368,7 +431,7 @@ function Stat({icon,label,value,color,text}) {
   return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><span>{label}</span><strong className={text?'stat-text':''}>{value}</strong></div></div>;
 }
 
-function TeamCard({team, canDelete, canOpenPdf, onPdf, onDelete}) {
+function TeamCard({team, canDelete, canEdit, canOpenPdf, onPdf, onEdit, onDelete}) {
   const members = team.members || [];
   return <article className="team-card">
     <div className="team-card-top"><div className="team-symbol"><Users size={22}/></div><span className="status"><i/> ثبت‌شده</span></div>
@@ -376,7 +439,7 @@ function TeamCard({team, canDelete, canOpenPdf, onPdf, onDelete}) {
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
     <div className="members-row">{members.length ? <div className="member-name-list">{members.map((m,i)=><span className="member-name-chip" key={`${m}-${i}`}><UserRound size={13}/>{m}</span>)}</div> : <small>عضوی ثبت نشده</small>}</div>
     <div className="card-divider"/>
-    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{canDelete && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
+    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{canEdit && <button className="icon-btn" title="ویرایش اطلاعات تیم" onClick={()=>onEdit(team)}><Pencil size={17}/></button>}{canDelete && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
     {<div className="owner-line">{team.profiles?.avatar_path && <img className="owner-avatar" src={supabase.storage.from('profile-avatars').getPublicUrl(team.profiles.avatar_path).data.publicUrl} alt=""/>} ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
   </article>;
 }
