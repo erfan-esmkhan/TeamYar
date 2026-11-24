@@ -17,3 +17,10 @@ drop policy if exists "team pdf read all authenticated" on storage.objects;
 create policy "team pdf read all authenticated"
 on storage.objects for select to authenticated
 using (bucket_id = 'team-pdfs');
+
+
+-- Allow each team owner to delete their own team; master can delete any team.
+drop policy if exists "teams delete own or master" on public.teams;
+create policy "teams delete own or master"
+on public.teams for delete to authenticated
+using (owner_id = (select auth.uid()) or public.is_master());
