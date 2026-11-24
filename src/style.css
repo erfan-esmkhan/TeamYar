@@ -57,3 +57,7 @@
 .auth-foot>span{color:#7f8ba7}
 .auth-foot .creator-name{font-size:15px;margin-left:3px}
 .auth-socials{display:flex;justify-content:center;gap:10px;margin-top:9px}
+
+
+/* Personal profile avatar */
+.avatar-edit{position:relative;overflow:visible;padding:0;border:0;cursor:pointer;flex:0 0 39px}.avatar-edit>img{width:100%;height:100%;object-fit:cover;border-radius:13px}.avatar-edit>span{font-weight:700}.avatar-edit>i{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:7px;background:#8571ff;color:#fff;border:2px solid #111a2e;display:grid;place-items:center}.avatar-file-input{display:none}.owner-line{display:flex;align-items:center;gap:7px}.owner-avatar{width:23px;height:23px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
