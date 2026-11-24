@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
-  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, Instagram, Github
 } from 'lucide-react';
 import { supabase, isConfigured } from './supabase';
 
@@ -175,10 +175,10 @@ function App() {
         <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
         <div className="side-foot">ساخته‌شده با ♥ برای همکاری بهتر</div>
         <div className="creator-nav">
-          <span>طراحی و توسعه توسط</span><b>عرفان اسم‌خانی</b>
+          <span>Designed & Developed by</span><b className="creator-name">Erfan Esmkhani</b>
           <div className="creator-links">
-            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer" aria-label="اینستاگرام"><span>Instagram</span></a>
-            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="گیت‌هاب"><span>GitHub</span></a>
+            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer" aria-label="Instagram" title="@erfan.esmkhani"><Instagram size={19}/></a>
+            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="GitHub" title="erfan-esmkhan"><Github size={19}/></a>
           </div>
         </div>
       </aside>
@@ -219,10 +219,10 @@ function App() {
         </section>
         <footer className="footer">
           <div>© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</div>
-          <div className="footer-credit">طراحی و توسعه توسط <strong>عرفان اسم‌خانی</strong></div>
+          <div className="footer-credit">Designed & Developed by <strong className="creator-name">Erfan Esmkhani</strong></div>
           <div className="footer-socials">
-            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer"><span>@erfan.esmkhani</span></a>
-            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer"><span>GitHub</span></a>
+            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer" aria-label="Instagram" title="@erfan.esmkhani"><Instagram size={20}/></a>
+            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="GitHub" title="erfan-esmkhan"><Github size={20}/></a>
           </div>
         </footer>
       </main>
@@ -270,9 +270,8 @@ function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy,notice}) 
         <button className="primary-btn auth-submit" disabled={busy}>{busy?'لطفاً صبر کنید':authMode==='login'?'ورود به تیم‌یار':'ثبت‌نام و ایجاد حساب'}</button>
       </form>
       <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button disabled={busy} onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
-    </div><div className="auth-foot">طراحی و توسعه توسط <b>عرفان اسم‌خانی</b> ·
-      <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer">@erfan.esmkhani</a> ·
-      <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer">GitHub</a>
+    </div><div className="auth-foot"><span>Designed & Developed by</span> <b className="creator-name">Erfan Esmkhani</b>
+      <div className="auth-socials"><a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer" aria-label="Instagram" title="@erfan.esmkhani"><Instagram size={20}/></a><a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="GitHub" title="erfan-esmkhan"><Github size={20}/></a></div>
     </div>
     {notice && <div className={`toast ${notice.type}`} role="status" aria-live="polite"><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
   </div>;
