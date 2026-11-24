@@ -49,12 +49,14 @@ alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
 
 drop policy if exists "profiles read self or master" on public.profiles;
-create policy "profiles read self or master" on public.profiles
-for select to authenticated using (id = (select auth.uid()) or public.is_master());
+drop policy if exists "profiles read all authenticated" on public.profiles;
+create policy "profiles read all authenticated" on public.profiles
+for select to authenticated using (true);
 
 drop policy if exists "teams read own or master" on public.teams;
-create policy "teams read own or master" on public.teams
-for select to authenticated using (owner_id = (select auth.uid()) or public.is_master());
+drop policy if exists "teams read all authenticated" on public.teams;
+create policy "teams read all authenticated" on public.teams
+for select to authenticated using (true);
 
 drop policy if exists "teams insert own" on public.teams;
 create policy "teams insert own" on public.teams
