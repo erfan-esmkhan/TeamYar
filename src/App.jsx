@@ -81,11 +81,16 @@ function App() {
           options: { data: { full_name: auth.name } }
         });
         if (error) throw error;
-        if (data.session) setSession(data.session);
-        else notify('حساب ساخته شد. ایمیل خود را برای تأیید بررسی کنید.');
+        if (data.session) {
+          notify('ثبت‌نام با موفقیت انجام شد؛ به تیم‌یار خوش آمدی.');
+          setSession(data.session);
+        } else {
+          notify('حساب ساخته شد. برای فعال‌سازی، صندوق ایمیلت را بررسی کن.');
+        }
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email: auth.email, password: auth.password });
         if (error) throw error;
+        notify('با موفقیت وارد تیم‌یار شدی. خوش آمدی!');
         setSession(data.session);
       }
     } catch (e) { notify(messageOf(e), 'error'); }
@@ -155,7 +160,7 @@ function App() {
 
   if (!isConfigured) return <SetupScreen />;
   if (loading) return <div className="loading-screen"><div className="loader"/><span>در حال آماده‌سازی تیم‌یار...</span></div>;
-  if (!session) return <AuthScreen auth={auth} setAuth={setAuth} authMode={authMode} setAuthMode={setAuthMode} handleAuth={handleAuth} busy={busy} />;
+  if (!session) return <AuthScreen auth={auth} setAuth={setAuth} authMode={authMode} setAuthMode={setAuthMode} handleAuth={handleAuth} busy={busy} notice={notice} />;
 
   return (
     <div className="app-shell">
@@ -202,7 +207,7 @@ function App() {
           <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{master ? 'نمایش تمام تیم‌های ثبت‌شده در سامانه' : 'فهرست تیم‌هایی که توسط شما ثبت شده‌اند'}</p></div><span className="count-pill">{filtered.length} تیم</span></div>
           <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" onClick={() => setShowForm(true)}><Plus size={17}/> تیم جدید</button></div>
           {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
-            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} master={master} onPdf={openPdf} onDelete={deleteTeam}/>)}</div>}
+            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} master={master} canOpenPdf={master || team.owner_id === session.user.id} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
         </section>
         <footer className="footer">© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</footer>
       </main>
@@ -217,7 +222,7 @@ function App() {
           <div className="form-actions"><button type="button" className="outline-btn" onClick={()=>setShowForm(false)}>انصراف</button><button disabled={busy} className="primary-btn">{busy ? 'در حال ثبت...' : <><Plus size={17}/> ثبت تیم</>}</button></div>
         </form>
       </div></div>}
-      {notice && <div className={`toast ${notice.type}`}><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
+      {notice && <div className={`toast ${notice.type}`} role="status" aria-live="polite"><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
     </div>
   );
 }
@@ -226,7 +231,7 @@ function Stat({icon,label,value,color,text}) {
   return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><span>{label}</span><strong className={text?'stat-text':''}>{value}</strong></div></div>;
 }
 
-function TeamCard({team, master, onPdf, onDelete}) {
+function TeamCard({team, master, canOpenPdf, onPdf, onDelete}) {
   const members = team.members || [];
   return <article className="team-card">
     <div className="team-card-top"><div className="team-symbol"><Users size={22}/></div><span className="status"><i/> ثبت‌شده</span></div>
@@ -234,12 +239,12 @@ function TeamCard({team, master, onPdf, onDelete}) {
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
     <div className="members-row">{members.slice(0,5).map((m,i)=><div className={`member-avatar color-${i%5}`} title={m} key={`${m}-${i}`}>{initials(m)}</div>)}{members.length>5 && <div className="more-members">+{members.length-5}</div>}{members.length===0 && <small>عضوی ثبت نشده</small>}</div>
     <div className="card-divider"/>
-    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
+    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions">{canOpenPdf ? <button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button> : <span className="private-file-hint" title="فایل فقط برای ثبت‌کننده و مدیر قابل مشاهده است">خصوصی</span>}{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
     {master && <div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
   </article>;
 }
 
-function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy}) {
+function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy,notice}) {
   return <div className="auth-page"><div className="auth-decoration deco-a"/><div className="auth-decoration deco-b"/>
     <div className="auth-brand"><div className="brand-mark"><Users/></div><b>تیم‌یار</b><span>مدیریت هوشمند تیم‌ها</span></div>
     <div className="auth-card"><div className="auth-icon"><ShieldCheck size={27}/></div><span className="eyebrow">به تیم‌یار خوش آمدید</span><h1>{authMode==='login'?'ورود به حساب کاربری':'ساخت حساب کاربری'}</h1><p>{authMode==='login'?'برای ادامه وارد فضای کاری خود شوید.':'حساب خود را بسازید و اولین تیم را ثبت کنید.'}</p>
@@ -251,6 +256,7 @@ function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy}) {
       </form>
       <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button disabled={busy} onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
     </div><div className="auth-foot">امن، ساده و همیشه در دسترس <span>✦</span></div>
+    {notice && <div className={`toast ${notice.type}`} role="status" aria-live="polite"><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
   </div>;
 }
 
