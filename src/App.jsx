@@ -205,10 +205,10 @@ function App() {
         </section>
 
         <section className="content-section">
-          <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{master ? 'نمایش تمام تیم‌های ثبت‌شده در سامانه' : 'فهرست تیم‌هایی که توسط شما ثبت شده‌اند'}</p></div><span className="count-pill">{filtered.length} تیم</span></div>
+          <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>نمایش اطلاعات، اعضا و فایل PDF تمام تیم‌های ثبت‌شده برای کاربران واردشده</p></div><span className="count-pill">{filtered.length} تیم</span></div>
           <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" onClick={() => setShowForm(true)}><Plus size={17}/> تیم جدید</button></div>
           {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
-            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} master={master} canOpenPdf={master || team.owner_id === session.user.id} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
+            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} master={master} canOpenPdf={true} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
         </section>
         <footer className="footer">© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</footer>
       </main>
@@ -240,7 +240,7 @@ function TeamCard({team, master, canOpenPdf, onPdf, onDelete}) {
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
     <div className="members-row">{members.slice(0,5).map((m,i)=><div className={`member-avatar color-${i%5}`} title={m} key={`${m}-${i}`}>{initials(m)}</div>)}{members.length>5 && <div className="more-members">+{members.length-5}</div>}{members.length===0 && <small>عضوی ثبت نشده</small>}</div>
     <div className="card-divider"/>
-    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions">{canOpenPdf ? <button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button> : <span className="private-file-hint" title="فایل فقط برای ثبت‌کننده و مدیر قابل مشاهده است">خصوصی</span>}{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
+    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
     {master && <div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
   </article>;
 }
