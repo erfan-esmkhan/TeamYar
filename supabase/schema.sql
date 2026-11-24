@@ -148,3 +148,48 @@ create policy "profile avatars delete own folder" on storage.objects
 for delete to authenticated using (
   bucket_id = 'profile-avatars' and (storage.foldername(name))[1] = (select auth.uid())::text
 );
+
+
+-- TeamYar uniqueness rules: one team per account, unique team name, and no person in multiple teams.
+create unique index if not exists teams_one_team_per_owner_idx on public.teams(owner_id);
+create unique index if not exists teams_unique_name_ci_idx on public.teams (lower(regexp_replace(btrim(name), '\s+', ' ', 'g')));
+
+create or replace function public.enforce_team_uniqueness()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+declare
+  new_people text[];
+begin
+  perform pg_advisory_xact_lock(74120519);
+  if exists (select 1 from public.teams t where t.owner_id = new.owner_id and t.id <> new.id) then
+    raise exception 'ONE_TEAM_PER_ACCOUNT' using errcode = '23505', constraint = 'teams_one_team_per_owner_idx';
+  end if;
+  if exists (select 1 from public.teams t where t.id <> new.id and lower(regexp_replace(btrim(t.name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(new.name), '\s+', ' ', 'g'))) then
+    raise exception 'TEAM_NAME_ALREADY_EXISTS' using errcode = '23505';
+  end if;
+  select array_agg(distinct lower(regexp_replace(btrim(person_name), '\s+', ' ', 'g'))) into new_people
+  from (
+    select unnest(coalesce(new.members, array[]::text[])) as person_name
+    union all
+    select p.full_name from public.profiles p where p.id = new.owner_id
+  ) people where nullif(btrim(person_name), '') is not null;
+  if exists (
+    select 1 from public.teams t left join public.profiles p on p.id = t.owner_id
+    where t.id <> new.id and exists (
+      select 1 from (
+        select unnest(coalesce(t.members, array[]::text[])) as person_name
+        union all select p.full_name
+      ) existing_people
+      where nullif(btrim(person_name), '') is not null
+        and lower(regexp_replace(btrim(person_name), '\s+', ' ', 'g')) = any(coalesce(new_people, array[]::text[]))
+    )
+  ) then
+    raise exception 'TEAM_PERSON_ALREADY_REGISTERED' using errcode = '23505';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists teams_enforce_uniqueness on public.teams;
+create trigger teams_enforce_uniqueness before insert or update of owner_id, name, members on public.teams
+for each row execute function public.enforce_team_uniqueness();
