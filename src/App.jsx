@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
-  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, Instagram, Github, Camera, Settings, KeyRound, Save
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, EyeOff, Instagram, Github, Camera, Settings, KeyRound, Save
 } from 'lucide-react';
 import { supabase, isConfigured } from './supabase';
 
@@ -38,6 +38,8 @@ function App() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [activePage, setActivePage] = useState('dashboard');
   const [accountForm, setAccountForm] = useState({ fullName: '', password: '', confirmPassword: '' });
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const avatarInputRef = useRef(null);
 
   const master = profile?.role === 'master';
@@ -53,7 +55,8 @@ function App() {
       setSession(data.session);
       if (!data.session) setLoading(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') setAuthMode('recovery');
       setSession(next);
       if (!next) { setProfile(null); setTeams([]); setLoading(false); }
     });
@@ -134,6 +137,31 @@ function App() {
       notify('تصویر پروفایل با موفقیت تغییر کرد.');
     } catch (e) { notify(messageOf(e), 'error'); }
     finally { setAvatarBusy(false); if (avatarInputRef.current) avatarInputRef.current.value = ''; }
+  }
+  async function sendPasswordReset() {
+    const email = auth.email.trim();
+    if (!email) return notify('ابتدا ایمیل حساب خود را وارد کنید.', 'error');
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      if (error) throw error;
+      notify('لینک بازیابی رمز عبور به ایمیل شما ارسال شد.');
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setBusy(false); }
+  }
+
+  async function completePasswordRecovery(e) {
+    e.preventDefault();
+    if (recoveryPassword.length < 6) return notify('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'error');
+    if (recoveryPassword !== recoveryConfirm) return notify('تکرار رمز عبور یکسان نیست.', 'error');
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+      if (error) throw error;
+      setRecoveryPassword(''); setRecoveryConfirm(''); setAuthMode('login');
+      notify('رمز عبور با موفقیت تغییر کرد.');
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setBusy(false); }
   }
   async function saveAccountSettings(e) {
     e.preventDefault();
@@ -219,7 +247,8 @@ function App() {
 
   if (!isConfigured) return <SetupScreen />;
   if (loading) return <div className="loading-screen"><div className="loading-brand"><div className="loading-logo"><Users size={34}/></div><div className="loading-title">تیم‌یار</div><div className="loading-subtitle">فضای هوشمند مدیریت تیم‌ها</div><div className="loader"/><span>در حال آماده‌سازی تیم‌یار...</span></div></div>;
-  if (!session) return <AuthScreen auth={auth} setAuth={setAuth} authMode={authMode} setAuthMode={setAuthMode} handleAuth={handleAuth} busy={busy} notice={notice} />;
+  if (authMode === 'recovery' && session) return <RecoveryPasswordScreen password={recoveryPassword} setPassword={setRecoveryPassword} confirm={recoveryConfirm} setConfirm={setRecoveryConfirm} onSubmit={completePasswordRecovery} busy={busy} notice={notice}/>;
+  if (!session) return <AuthScreen auth={auth} setAuth={setAuth} authMode={authMode} setAuthMode={setAuthMode} handleAuth={handleAuth} onForgotPassword={sendPasswordReset} busy={busy} notice={notice} />;
 
   return (
     <div className="app-shell">
@@ -253,7 +282,7 @@ function App() {
           </div>
         </header>
 
-        {activePage === 'settings' ? <AccountSettings profile={{...profile, email: session.user.email}} form={accountForm} setForm={setAccountForm} onSubmit={saveAccountSettings} busy={busy}/> : <>
+        {activePage === 'settings' ? <AccountSettings profile={{...profile, email: session.user.email}} form={accountForm} setForm={setAccountForm} onSubmit={saveAccountSettings} busy={busy} avatarUrl={avatarUrl} uploadAvatar={uploadAvatar} avatarBusy={avatarBusy} avatarInputRef={avatarInputRef}/> : <>
         <section className="welcome-card">
           <div className="welcome-content">
             <span className="eyebrow"><Sparkles size={14}/> فضای اختصاصی شما</span>
@@ -304,13 +333,18 @@ function App() {
 }
 
 
-function AccountSettings({ profile, form, setForm, onSubmit, busy }) {
+function AccountSettings({ profile, form, setForm, onSubmit, busy, avatarUrl, uploadAvatar, avatarBusy, avatarInputRef }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   return <section className="account-settings-page">
     <div className="settings-intro">
       <div className="settings-icon"><Settings size={25}/></div>
       <div><span className="eyebrow">PERSONAL SETTINGS</span><h1>تنظیمات حساب کاربری</h1><p>نام نمایشی و رمز عبور حساب خود را از این بخش مدیریت کنید.</p></div>
     </div>
-    <form className="settings-card" onSubmit={onSubmit}>
+    <div className="settings-card">
+      <div className="settings-section-title"><Camera size={18}/><div><b>تصویر پروفایل</b><small>تصویر شخصی شما برای سایر کاربران نمایش داده می‌شود</small></div></div>
+      <div className="settings-avatar-row"><div className="settings-avatar">{profile?.avatar_path ? <img src={avatarUrl(profile.avatar_path)} alt="تصویر پروفایل"/> : <span>{initials(profile?.full_name)}</span>}</div><div><button className="outline-btn" type="button" disabled={avatarBusy} onClick={() => avatarInputRef.current?.click()}><Camera size={16}/>{avatarBusy ? "در حال بارگذاری..." : "انتخاب تصویر جدید"}</button><small>JPG، PNG، WEBP یا GIF — حداکثر ۵ مگابایت</small><input ref={avatarInputRef} className="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => uploadAvatar(e.target.files?.[0])}/></div></div>
+      <form className="settings-inner-form" onSubmit={onSubmit}>
       <div className="settings-section-title"><UserRound size={18}/><div><b>اطلاعات شخصی</b><small>نامی که در تیم‌یار نمایش داده می‌شود</small></div></div>
       <label className="settings-field">نام و نام خانوادگی
         <input value={form.fullName} onChange={e => setForm(old => ({ ...old, fullName: e.target.value }))} placeholder="نام خود را وارد کنید" maxLength={80} required/>
@@ -319,13 +353,14 @@ function AccountSettings({ profile, form, setForm, onSubmit, busy }) {
       <div className="settings-divider"/>
       <div className="settings-section-title"><KeyRound size={18}/><div><b>تغییر رمز عبور</b><small>اگر قصد تغییر رمز ندارید، فیلدها را خالی بگذارید</small></div></div>
       <label className="settings-field">رمز عبور جدید
-        <input type="password" autoComplete="new-password" value={form.password} onChange={e => setForm(old => ({ ...old, password: e.target.value }))} placeholder="حداقل ۶ کاراکتر" minLength={6}/>
+        <div className="password-field"><input type={showPassword ? "text" : "password"} autoComplete="new-password" value={form.password} onChange={e => setForm(old => ({ ...old, password: e.target.value }))} placeholder="حداقل ۶ کاراکتر" minLength={6}/><button type="button" className="password-toggle" onClick={() => setShowPassword(v => !v)} aria-label="نمایش یا مخفی کردن رمز">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
       </label>
       <label className="settings-field">تکرار رمز عبور جدید
-        <input type="password" autoComplete="new-password" value={form.confirmPassword} onChange={e => setForm(old => ({ ...old, confirmPassword: e.target.value }))} placeholder="رمز عبور جدید را دوباره وارد کنید"/>
+        <div className="password-field"><input type={showConfirm ? "text" : "password"} autoComplete="new-password" value={form.confirmPassword} onChange={e => setForm(old => ({ ...old, confirmPassword: e.target.value }))} placeholder="رمز عبور جدید را دوباره وارد کنید"/><button type="button" className="password-toggle" onClick={() => setShowConfirm(v => !v)} aria-label="نمایش یا مخفی کردن رمز">{showConfirm ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
       </label>
       <div className="settings-actions"><button className="primary-btn" disabled={busy}><Save size={17}/>{busy ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button></div>
-    </form>
+      </form>
+    </div>
   </section>;
 }
 
@@ -346,14 +381,29 @@ function TeamCard({team, canDelete, canOpenPdf, onPdf, onDelete}) {
   </article>;
 }
 
-function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy,notice}) {
+function RecoveryPasswordScreen({password,setPassword,confirm,setConfirm,onSubmit,busy,notice}) {
+  const [showPassword,setShowPassword] = useState(false);
+  const [showConfirm,setShowConfirm] = useState(false);
+  return <div className="auth-page"><div className="auth-card">
+    <div className="auth-icon"><KeyRound size={27}/></div><span className="eyebrow">PASSWORD RECOVERY</span>
+    <h1>تنظیم رمز عبور جدید</h1><p>رمز عبور جدید خود را وارد و برای تأیید دوباره تکرار کنید.</p>
+    <form className="auth-form" onSubmit={onSubmit}>
+      <label>رمز عبور جدید<div className="password-field"><input type={showPassword?'text':'password'} autoComplete="new-password" minLength={6} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="حداقل ۶ کاراکتر" dir="ltr"/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+      <label>تکرار رمز عبور<div className="password-field"><input type={showConfirm?'text':'password'} autoComplete="new-password" minLength={6} required value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="رمز را دوباره وارد کنید" dir="ltr"/><button type="button" className="password-toggle" onClick={()=>setShowConfirm(v=>!v)}>{showConfirm?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+      <button className="primary-btn auth-submit" disabled={busy}>{busy?'در حال ذخیره...':'ثبت رمز عبور جدید'}</button>
+    </form>
+    {notice && <div className={'toast '+notice.type} role="status">{notice.text}</div>}
+  </div></div>;
+}
+function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,onForgotPassword,busy,notice}) {
   return <div className="auth-page"><div className="auth-decoration deco-a"/><div className="auth-decoration deco-b"/>
     <div className="auth-brand"><div className="brand-mark"><Users/></div><b>تیم‌یار</b><span>مدیریت هوشمند تیم‌ها</span></div>
     <div className="auth-card"><div className="auth-icon"><ShieldCheck size={27}/></div><span className="eyebrow">به تیم‌یار خوش آمدید</span><h1>{authMode==='login'?'ورود به حساب کاربری':'ساخت حساب کاربری'}</h1><p>{authMode==='login'?'برای ادامه وارد فضای کاری خود شوید.':'حساب خود را بسازید و اولین تیم را ثبت کنید.'}</p>
       <form onSubmit={handleAuth} className="auth-form">
         {authMode==='signup' && <label>نام و نام خانوادگی<input disabled={busy} required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="نام شما"/></label>}
         <label>ایمیل<input disabled={busy} type="email" required value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="name@example.com" dir="ltr"/></label>
-        <label>رمز عبور<input disabled={busy} type="password" minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/></label>
+        <label>رمز عبور<div className="password-field"><input disabled={busy} type="password" minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/><span className="password-toggle-static"><Eye size={17}/></span></div></label>
+        {authMode === 'login' && <button type="button" className="forgot-password-link" disabled={busy} onClick={onForgotPassword}>رمز عبور را فراموش کرده‌اید؟</button>}
         <button className="primary-btn auth-submit" disabled={busy}>{busy?'لطفاً صبر کنید':authMode==='login'?'ورود به تیم‌یار':'ثبت‌نام و ایجاد حساب'}</button>
       </form>
       <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button disabled={busy} onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
