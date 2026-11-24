@@ -72,7 +72,7 @@ drop policy if exists "teams delete own or master" on public.teams;
 create policy "teams delete own or master" on public.teams
 for delete to authenticated using (owner_id = (select auth.uid()) or public.is_master());
 
--- Private PDF bucket. Files are never publicly readable.
+-- Private PDF bucket: files are visible to signed-in users only.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('team-pdfs', 'team-pdfs', false, 15728640, array['application/pdf'])
 on conflict (id) do update set public = false, file_size_limit = 15728640,
@@ -85,11 +85,10 @@ for insert to authenticated with check (
 );
 
 drop policy if exists "team pdf read owner or master" on storage.objects;
-create policy "team pdf read owner or master" on storage.objects
+drop policy if exists "team pdf read all authenticated" on storage.objects;
+create policy "team pdf read all authenticated" on storage.objects
 for select to authenticated using (
-  bucket_id = 'team-pdfs' and (
-    (storage.foldername(name))[1] = (select auth.uid())::text or public.is_master()
-  )
+  bucket_id = 'team-pdfs'
 );
 
 drop policy if exists "team pdf delete owner or master" on storage.objects;
