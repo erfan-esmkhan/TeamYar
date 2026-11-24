@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
-  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, Instagram, Github
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, Instagram, Github, Camera
 } from 'lucide-react';
 import { supabase, isConfigured } from './supabase';
 
@@ -32,6 +32,8 @@ function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [form, setForm] = useState({ name: '', members: '', description: '' });
   const [pdf, setPdf] = useState(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInputRef = useRef(null);
 
   const master = profile?.role === 'master';
 
@@ -55,8 +57,8 @@ function App() {
   async function loadWorkspace() {
     setLoading(true);
     const [{ data: p, error: pe }, { data: t, error: te }] = await Promise.all([
-      supabase.from('profiles').select('id, full_name, role').eq('id', session.user.id).single(),
-      supabase.from('teams').select('id, name, members, description, pdf_path, created_at, owner_id, profiles(full_name)').order('created_at', { ascending: false })
+      supabase.from('profiles').select('id, full_name, role, avatar_path').eq('id', session.user.id).single(),
+      supabase.from('teams').select('id, name, members, description, pdf_path, created_at, owner_id, profiles(full_name, avatar_path)').order('created_at', { ascending: false })
     ]);
     if (pe) notify(messageOf(pe), 'error');
     if (te) notify(messageOf(te), 'error');
@@ -101,6 +103,28 @@ function App() {
     }
   }
 
+  function avatarUrl(path) {
+    if (!path) return null;
+    return supabase.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function uploadAvatar(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return notify('لطفاً یک فایل تصویری انتخاب کنید.', 'error');
+    if (file.size > 5 * 1024 * 1024) return notify('حجم تصویر باید حداکثر ۵ مگابایت باشد.', 'error');
+    setAvatarBusy(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = session.user.id + '/avatar-' + Date.now() + '.' + ext;
+      const { error: uploadError } = await supabase.storage.from('profile-avatars').upload(path, file, { upsert: false, contentType: file.type });
+      if (uploadError) throw uploadError;
+      const { error: updateError } = await supabase.from('profiles').update({ avatar_path: path }).eq('id', session.user.id);
+      if (updateError) throw updateError;
+      setProfile(old => ({ ...old, avatar_path: path }));
+      notify('تصویر پروفایل با موفقیت تغییر کرد.');
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setAvatarBusy(false); if (avatarInputRef.current) avatarInputRef.current.value = ''; }
+  }
   async function signOut() {
     await supabase.auth.signOut();
     setSession(null);
@@ -188,7 +212,7 @@ function App() {
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
           <div><div className="breadcrumb">فضای کاری <span>/</span> داشبورد</div><div className="top-title">داشبورد</div></div>
           <div className="top-user">
-            <div className="avatar">{initials(profile?.full_name)}</div>
+            <button className="avatar avatar-edit" type="button" onClick={() => avatarInputRef.current?.click()} title="تغییر تصویر پروفایل" disabled={avatarBusy}>{profile?.avatar_path ? <img src={avatarUrl(profile.avatar_path)} alt="تصویر پروفایل"/> : <><Camera size={16}/><span>{initials(profile?.full_name)}</span></>}<i><Camera size={11}/></i></button><input ref={avatarInputRef} className="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => uploadAvatar(e.target.files?.[0])}/>
             <div className="user-meta"><b>{profile?.full_name || session.user.email}</b><span>{master ? 'مدیر کل' : 'کاربر عادی'}</span></div>
             {master && <span className="role-pill"><Crown size={13}/> مستر</span>}
           </div>
@@ -255,7 +279,7 @@ function TeamCard({team, canDelete, canOpenPdf, onPdf, onDelete}) {
     <div className="members-row">{members.length ? <div className="member-name-list">{members.map((m,i)=><span className="member-name-chip" key={`${m}-${i}`}><UserRound size={13}/>{m}</span>)}</div> : <small>عضوی ثبت نشده</small>}</div>
     <div className="card-divider"/>
     <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{canDelete && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
-    {<div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
+    {<div className="owner-line">{team.profiles?.avatar_path && <img className="owner-avatar" src={supabase.storage.from('profile-avatars').getPublicUrl(team.profiles.avatar_path).data.publicUrl} alt=""/>} ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
   </article>;
 }
 
