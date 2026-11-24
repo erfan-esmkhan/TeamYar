@@ -61,3 +61,14 @@
 
 /* Personal profile avatar */
 .avatar-edit{position:relative;overflow:visible;padding:0;border:0;cursor:pointer;flex:0 0 39px}.avatar-edit>img{width:100%;height:100%;object-fit:cover;border-radius:13px}.avatar-edit>span{font-weight:700}.avatar-edit>i{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:7px;background:#8571ff;color:#fff;border:2px solid #111a2e;display:grid;place-items:center}.avatar-file-input{display:none}.owner-line{display:flex;align-items:center;gap:7px}.owner-avatar{width:23px;height:23px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+
+
+/* Centered branded startup loader */
+.loading-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 50% 42%,#29204d 0%,#11182b 48%,#0b1020 100%);padding:24px;text-align:center}
+.loading-brand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;animation:loadingFade .55s ease both}
+.loading-logo{width:76px;height:76px;display:grid;place-items:center;border-radius:24px;color:#fff;background:linear-gradient(140deg,#8e7bff,#536fe8);box-shadow:0 15px 50px #7967ff55, inset 0 1px #ffffff55}
+.loading-title{font-size:28px;font-weight:800;color:#f3f1ff;letter-spacing:-.5px}
+.loading-subtitle{font-size:11px;color:#9ba8c5;margin-top:-8px}
+.loading-screen .loader{width:38px;height:38px;margin-top:13px;border-width:3px}
+.loading-screen .loading-brand>span{font-size:11px;color:#aab5ce}
+@keyframes loadingFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
