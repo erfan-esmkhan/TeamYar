@@ -238,7 +238,7 @@ function TeamCard({team, master, canOpenPdf, onPdf, onDelete}) {
     <div className="team-card-top"><div className="team-symbol"><Users size={22}/></div><span className="status"><i/> ثبت‌شده</span></div>
     <h3>{team.name}</h3><p className="team-desc">{team.description || 'برای این تیم توضیحی ثبت نشده است.'}</p>
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
-    <div className="members-row">{members.slice(0,5).map((m,i)=><div className={`member-avatar color-${i%5}`} title={m} key={`${m}-${i}`}>{initials(m)}</div>)}{members.length>5 && <div className="more-members">+{members.length-5}</div>}{members.length===0 && <small>عضوی ثبت نشده</small>}</div>
+    <div className="members-row">{members.length ? <div className="member-name-list">{members.map((m,i)=><span className="member-name-chip" key={`${m}-${i}`}><UserRound size={13}/>{m}</span>)}</div> : <small>عضوی ثبت نشده</small>}</div>
     <div className="card-divider"/>
     <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
     {master && <div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
