@@ -34,6 +34,10 @@ create policy "profiles update own" on public.profiles
 for update to authenticated using (id = (select auth.uid()))
 with check (id = (select auth.uid()));
 
+-- Users may edit their own public profile fields, never their permission role.
+revoke update on public.profiles from authenticated;
+grant update (full_name, avatar_path) on public.profiles to authenticated;
+
 -- Profile picture storage bucket and access rules.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
