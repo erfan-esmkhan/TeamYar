@@ -276,7 +276,7 @@ function App() {
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
           <div><div className="breadcrumb">فضای کاری <span>/</span> {activePage === 'settings' ? 'تنظیمات حساب' : 'داشبورد'}</div><div className="top-title">{activePage === 'settings' ? 'تنظیمات حساب' : 'داشبورد'}</div></div>
           <div className="top-user">
-            <button className="avatar avatar-edit" type="button" onClick={() => avatarInputRef.current?.click()} title="تغییر تصویر پروفایل" disabled={avatarBusy}>{profile?.avatar_path ? <img src={avatarUrl(profile.avatar_path)} alt="تصویر پروفایل"/> : <><Camera size={16}/><span>{initials(profile?.full_name)}</span></>}<i><Camera size={11}/></i></button><input ref={avatarInputRef} className="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => uploadAvatar(e.target.files?.[0])}/>
+            <div className="avatar">{profile?.avatar_path ? <img src={avatarUrl(profile.avatar_path)} alt="تصویر پروفایل"/> : initials(profile?.full_name)}</div>
             <div className="user-meta"><b>{profile?.full_name || session.user.email}</b><span>{master ? 'مدیر کل' : 'کاربر عادی'}</span></div>
             {master && <span className="role-pill"><Crown size={13}/> مستر</span>}
           </div>
@@ -396,13 +396,14 @@ function RecoveryPasswordScreen({password,setPassword,confirm,setConfirm,onSubmi
   </div></div>;
 }
 function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,onForgotPassword,busy,notice}) {
+  const [showPassword,setShowPassword] = useState(false);
   return <div className="auth-page"><div className="auth-decoration deco-a"/><div className="auth-decoration deco-b"/>
     <div className="auth-brand"><div className="brand-mark"><Users/></div><b>تیم‌یار</b><span>مدیریت هوشمند تیم‌ها</span></div>
     <div className="auth-card"><div className="auth-icon"><ShieldCheck size={27}/></div><span className="eyebrow">به تیم‌یار خوش آمدید</span><h1>{authMode==='login'?'ورود به حساب کاربری':'ساخت حساب کاربری'}</h1><p>{authMode==='login'?'برای ادامه وارد فضای کاری خود شوید.':'حساب خود را بسازید و اولین تیم را ثبت کنید.'}</p>
       <form onSubmit={handleAuth} className="auth-form">
         {authMode==='signup' && <label>نام و نام خانوادگی<input disabled={busy} required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="نام شما"/></label>}
         <label>ایمیل<input disabled={busy} type="email" required value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="name@example.com" dir="ltr"/></label>
-        <label>رمز عبور<div className="password-field"><input disabled={busy} type="password" minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/><span className="password-toggle-static"><Eye size={17}/></span></div></label>
+        <label>رمز عبور<div className="password-field"><input disabled={busy} type={showPassword ? "text" : "password"} minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label="نمایش یا مخفی کردن رمز">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></label>
         {authMode === 'login' && <button type="button" className="forgot-password-link" disabled={busy} onClick={onForgotPassword}>رمز عبور را فراموش کرده‌اید؟</button>}
         <button className="primary-btn auth-submit" disabled={busy}>{busy?'لطفاً صبر کنید':authMode==='login'?'ورود به تیم‌یار':'ثبت‌نام و ایجاد حساب'}</button>
       </form>
