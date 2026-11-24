@@ -136,7 +136,7 @@ function App() {
 
   async function createTeam(e) {
     e.preventDefault();
-    if (myTeam) return notify('شما قبلاً یک تیم ثبت کرده‌اید و امکان ثبت تیم دوم را ندارید.', 'error');
+    if (myTeam && !master) return notify('شما قبلاً یک تیم ثبت کرده‌اید و امکان ثبت تیم دوم را ندارید.', 'error');
     if (!form.name.trim()) return notify('نام تیم را وارد کنید.', 'error');
     if (!pdf) return notify('لطفاً فایل PDF تیم را انتخاب کنید.', 'error');
     if (pdf.type !== 'application/pdf' || pdf.size > 15 * 1024 * 1024)
@@ -198,7 +198,7 @@ function App() {
         <div className="brand"><div className="brand-mark"><Users size={23}/></div><div><b>تیم‌یار</b><small>مدیریت هوشمند تیم‌ها</small></div></div>
         <div className="side-label">فضای کاری</div>
         <button className="nav-item active"><LayoutDashboard size={18}/> داشبورد</button>
-        <button className="nav-item" disabled={!!myTeam} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam ? "شما یک تیم ثبت کرده‌اید" : "ثبت تیم جدید"}</button>
+        <button className="nav-item" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam && !master ? "شما یک تیم ثبت کرده‌اید" : "ثبت تیم جدید"}</button>
         <div className="side-spacer"/>
         <div className="sidebar-help"><Sparkles size={18}/><b>همکاری بهتر، ساده‌تر</b><p>همه فایل‌ها و اعضای تیم‌ها در یک فضای منظم.</p></div>
         <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
@@ -228,7 +228,7 @@ function App() {
             <span className="eyebrow"><Sparkles size={14}/> فضای اختصاصی شما</span>
             <h1>سلام {profile?.full_name?.split(' ')[0] || 'دوست عزیز'}، خوش آمدی! <span>✦</span></h1>
             <p>تیم‌ها، اعضا و فایل‌های پروژه‌ات را یکجا مدیریت کن.</p>
-            <button className="primary-btn" disabled={!!myTeam} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam ? "تیم شما ثبت شده است" : "ثبت تیم جدید"}</button>
+            <button className="primary-btn" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam && !master ? "تیم شما ثبت شده است" : "ثبت تیم جدید"}</button>
           </div>
           <div className="welcome-art"><div className="orb orb-one"/><div className="orb orb-two"/><div className="art-icon"><Users size={54}/></div><div className="float-card"><CheckCircle2 size={16}/> فضای تیمی آماده است</div></div>
         </section>
@@ -241,9 +241,9 @@ function App() {
         </section>
 
         <section className="content-section">
-          <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{myTeam ? "شما قبلاً تیم خود را ثبت کرده‌اید؛ هر حساب فقط یک تیم می‌تواند ثبت کند." : "هر حساب کاربری امکان ثبت فقط یک تیم را دارد."} نمایش اطلاعات، اعضا و فایل PDF تیم‌ها برای کاربران واردشده.</p></div><span className="count-pill">{filtered.length} تیم</span></div>
-          <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" disabled={!!myTeam} onClick={() => setShowForm(true)}><Plus size={17}/> {myTeam ? "ثبت تیم انجام شده" : "تیم جدید"}</button></div>
-          {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && !myTeam && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
+          <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{master ? "حساب مدیر کل امکان ثبت نامحدود تیم را دارد." : myTeam ? "شما قبلاً تیم خود را ثبت کرده‌اید؛ هر حساب عادی فقط یک تیم می‌تواند ثبت کند." : "هر حساب عادی امکان ثبت فقط یک تیم را دارد."} نمایش اطلاعات، اعضا و فایل PDF تیم‌ها برای کاربران واردشده.</p></div><span className="count-pill">{filtered.length} تیم</span></div>
+          <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={17}/> {myTeam && !master ? "ثبت تیم انجام شده" : "تیم جدید"}</button></div>
+          {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && (!myTeam || master) && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
             <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} canDelete={master || team.owner_id === session.user.id} canOpenPdf={true} onPdf={openPdf} onDelete={deleteTeam}/>) }</div>}
         </section>
         <footer className="footer">
