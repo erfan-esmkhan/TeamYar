@@ -1,0 +1,250 @@
+import React from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
+  ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye
+} from 'lucide-react';
+import { supabase, isConfigured } from './supabase';
+
+const initials = (name='') => name.trim().slice(0, 1) || '؟';
+const prettyDate = (value) => new Date(value).toLocaleDateString('fa-IR');
+const messageOf = (error) => error?.message || 'مشکلی رخ داد. دوباره تلاش کنید.';
+
+function App() {
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [teams, setTeams] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [authMode, setAuthMode] = useState('login');
+  const [auth, setAuth] = useState({ email: '', password: '', name: '' });
+  const [showForm, setShowForm] = useState(false);
+  const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [form, setForm] = useState({ name: '', members: '', description: '' });
+  const [pdf, setPdf] = useState(null);
+
+  const master = profile?.role === 'master';
+
+  useEffect(() => {
+    if (!isConfigured) { setLoading(false); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (!data.session) setLoading(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      if (!next) { setProfile(null); setTeams([]); setLoading(false); }
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (session?.user) loadWorkspace();
+  }, [session?.user?.id]);
+
+  async function loadWorkspace() {
+    setLoading(true);
+    const [{ data: p, error: pe }, { data: t, error: te }] = await Promise.all([
+      supabase.from('profiles').select('id, full_name, role').eq('id', session.user.id).single(),
+      supabase.from('teams').select('id, name, members, description, pdf_path, created_at, owner_id, profiles(full_name)').order('created_at', { ascending: false })
+    ]);
+    if (pe) notify(messageOf(pe), 'error');
+    if (te) notify(messageOf(te), 'error');
+    setProfile(p || null);
+    setTeams(t || []);
+    setLoading(false);
+  }
+
+  function notify(text, type='success') {
+    setNotice({ text, type });
+    window.setTimeout(() => setNotice(null), 4200);
+  }
+
+  async function handleAuth(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: auth.email, password: auth.password,
+          options: { data: { full_name: auth.name } }
+        });
+        if (error) throw error;
+        if (data.session) setSession(data.session);
+        else notify('حساب ساخته شد. ایمیل خود را برای تأیید بررسی کنید.');
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: auth.email, password: auth.password });
+        if (error) throw error;
+        setSession(data.session);
+      }
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    setSession(null);
+  }
+
+  async function createTeam(e) {
+    e.preventDefault();
+    if (!form.name.trim()) return notify('نام تیم را وارد کنید.', 'error');
+    if (!pdf) return notify('لطفاً فایل PDF تیم را انتخاب کنید.', 'error');
+    if (pdf.type !== 'application/pdf' || pdf.size > 15 * 1024 * 1024)
+      return notify('فقط PDF با حجم حداکثر ۱۵ مگابایت مجاز است.', 'error');
+    setBusy(true);
+    try {
+      const teamId = crypto.randomUUID();
+      const path = `${session.user.id}/${teamId}/${Date.now()}-${pdf.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(path, pdf, {
+        contentType: 'application/pdf', upsert: false
+      });
+      if (uploadError) throw uploadError;
+      const members = form.members.split('\n').map(x => x.trim()).filter(Boolean);
+      const { error } = await supabase.from('teams').insert({
+        id: teamId, owner_id: session.user.id, name: form.name.trim(),
+        members, description: form.description.trim(), pdf_path: path
+      });
+      if (error) {
+        await supabase.storage.from('team-pdfs').remove([path]);
+        throw error;
+      }
+      setShowForm(false); setForm({ name: '', members: '', description: '' }); setPdf(null);
+      notify('تیم با موفقیت ثبت شد.');
+      await loadWorkspace();
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setBusy(false); }
+  }
+
+  async function openPdf(team) {
+    const { data, error } = await supabase.storage.from('team-pdfs').createSignedUrl(team.pdf_path, 60);
+    if (error) return notify(messageOf(error), 'error');
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  async function deleteTeam(team) {
+    if (!window.confirm(`تیم «${team.name}» حذف شود؟`)) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('teams').delete().eq('id', team.id);
+      if (error) throw error;
+      if (team.pdf_path) await supabase.storage.from('team-pdfs').remove([team.pdf_path]);
+      setTeams(old => old.filter(t => t.id !== team.id));
+      notify('تیم حذف شد.');
+    } catch (e) { notify(messageOf(e), 'error'); }
+    finally { setBusy(false); }
+  }
+
+  const filtered = useMemo(() => teams.filter(t =>
+    `${t.name} ${(t.members || []).join(' ')} ${t.profiles?.full_name || ''}`.toLowerCase().includes(query.toLowerCase())
+  ), [teams, query]);
+
+  if (!isConfigured) return <SetupScreen />;
+  if (loading) return <div className="loading-screen"><div className="loader"/><span>در حال آماده‌سازی تیم‌یار...</span></div>;
+  if (!session) return <AuthScreen auth={auth} setAuth={setAuth} authMode={authMode} setAuthMode={setAuthMode} handleAuth={handleAuth} busy={busy} />;
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
+        <div className="brand"><div className="brand-mark"><Users size={23}/></div><div><b>تیم‌یار</b><small>مدیریت هوشمند تیم‌ها</small></div></div>
+        <div className="side-label">فضای کاری</div>
+        <button className="nav-item active"><LayoutDashboard size={18}/> داشبورد</button>
+        <button className="nav-item" onClick={() => setShowForm(true)}><Plus size={18}/> ثبت تیم جدید</button>
+        <div className="side-spacer"/>
+        <div className="sidebar-help"><Sparkles size={18}/><b>همکاری بهتر، ساده‌تر</b><p>همه فایل‌ها و اعضای تیم‌ها در یک فضای منظم.</p></div>
+        <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
+        <div className="side-foot">ساخته‌شده با ♥ برای همکاری بهتر</div>
+      </aside>
+      {mobileNav && <div className="nav-scrim" onClick={() => setMobileNav(false)}/>}
+      <main className="main-area">
+        <header className="topbar">
+          <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
+          <div><div className="breadcrumb">فضای کاری <span>/</span> داشبورد</div><div className="top-title">داشبورد</div></div>
+          <div className="top-user">
+            <div className="avatar">{initials(profile?.full_name)}</div>
+            <div className="user-meta"><b>{profile?.full_name || session.user.email}</b><span>{master ? 'مدیر کل' : 'کاربر عادی'}</span></div>
+            {master && <span className="role-pill"><Crown size={13}/> مستر</span>}
+          </div>
+        </header>
+
+        <section className="welcome-card">
+          <div className="welcome-content">
+            <span className="eyebrow"><Sparkles size={14}/> فضای اختصاصی شما</span>
+            <h1>سلام {profile?.full_name?.split(' ')[0] || 'دوست عزیز'}، خوش آمدی! <span>✦</span></h1>
+            <p>تیم‌ها، اعضا و فایل‌های پروژه‌ات را یکجا مدیریت کن.</p>
+            <button className="primary-btn" onClick={() => setShowForm(true)}><Plus size={18}/> ثبت تیم جدید</button>
+          </div>
+          <div className="welcome-art"><div className="orb orb-one"/><div className="orb orb-two"/><div className="art-icon"><Users size={54}/></div><div className="float-card"><CheckCircle2 size={16}/> فضای تیمی آماده است</div></div>
+        </section>
+
+        <section className="stats-grid">
+          <Stat icon={<Users/>} label="تعداد تیم‌ها" value={teams.length} color="purple"/>
+          <Stat icon={<UserRound/>} label="مجموع اعضای تیم‌ها" value={teams.reduce((n,t)=>n+(t.members?.length||0),0)} color="blue"/>
+          <Stat icon={<FileText/>} label="فایل‌های PDF" value={teams.filter(t=>t.pdf_path).length} color="green"/>
+          <Stat icon={master ? <Crown/> : <ShieldCheck/>} label="سطح دسترسی" value={master ? 'مستر' : 'عادی'} color="orange" text/>
+        </section>
+
+        <section className="content-section">
+          <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{master ? 'نمایش تمام تیم‌های ثبت‌شده در سامانه' : 'فهرست تیم‌هایی که توسط شما ثبت شده‌اند'}</p></div><span className="count-pill">{filtered.length} تیم</span></div>
+          <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" onClick={() => setShowForm(true)}><Plus size={17}/> تیم جدید</button></div>
+          {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
+            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} master={master} onPdf={openPdf} onDelete={deleteTeam}/>)}</div>}
+        </section>
+        <footer className="footer">© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</footer>
+      </main>
+
+      {showForm && <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget && setShowForm(false)}><div className="modal">
+        <div className="modal-head"><div><span className="eyebrow">ثبت اطلاعات</span><h2>ساخت تیم جدید</h2></div><button className="icon-btn" onClick={()=>setShowForm(false)}><X/></button></div>
+        <form onSubmit={createTeam} className="team-form">
+          <label>نام تیم <span>*</span><input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً تیم توسعه وب" required maxLength={80}/></label>
+          <label>اعضای تیم <small>هر عضو را در یک خط بنویسید</small><textarea value={form.members} onChange={e=>setForm({...form,members:e.target.value})} placeholder={'عرفان اسم‌خانی\nعلی رضایی\nسارا محمدی'} rows={4}/></label>
+          <label>توضیحات <small>اختیاری</small><textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="توضیح کوتاهی درباره پروژه یا فعالیت تیم..." rows={3}/></label>
+          <label className="upload-label">فایل PDF تیم <span>*</span><input type="file" accept="application/pdf,.pdf" onChange={e=>setPdf(e.target.files?.[0] || null)}/><div className="upload-box"><UploadCloud size={26}/><b>{pdf ? pdf.name : 'برای انتخاب فایل کلیک کنید'}</b><small>PDF · حداکثر ۱۵ مگابایت</small></div></label>
+          <div className="form-actions"><button type="button" className="outline-btn" onClick={()=>setShowForm(false)}>انصراف</button><button disabled={busy} className="primary-btn">{busy ? 'در حال ثبت...' : <><Plus size={17}/> ثبت تیم</>}</button></div>
+        </form>
+      </div></div>}
+      {notice && <div className={`toast ${notice.type}`}><span>{notice.type==='error' ? <AlertCircle/> : <CheckCircle2/>}</span>{notice.text}</div>}
+    </div>
+  );
+}
+
+function Stat({icon,label,value,color,text}) {
+  return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><span>{label}</span><strong className={text?'stat-text':''}>{value}</strong></div></div>;
+}
+
+function TeamCard({team, master, onPdf, onDelete}) {
+  const members = team.members || [];
+  return <article className="team-card">
+    <div className="team-card-top"><div className="team-symbol"><Users size={22}/></div><span className="status"><i/> ثبت‌شده</span></div>
+    <h3>{team.name}</h3><p className="team-desc">{team.description || 'برای این تیم توضیحی ثبت نشده است.'}</p>
+    <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
+    <div className="members-row">{members.slice(0,5).map((m,i)=><div className={`member-avatar color-${i%5}`} title={m} key={`${m}-${i}`}>{initials(m)}</div>)}{members.length>5 && <div className="more-members">+{members.length-5}</div>}{members.length===0 && <small>عضوی ثبت نشده</small>}</div>
+    <div className="card-divider"/>
+    <div className="card-bottom"><div className="pdf-chip"><FileText size={16}/> فایل PDF</div><div className="card-actions"><button className="icon-btn pdf-btn" title="مشاهده / دانلود PDF" onClick={()=>onPdf(team)}><Eye size={17}/></button>{master && <button className="icon-btn danger-btn" title="حذف تیم" onClick={()=>onDelete(team)}><Trash2 size={17}/></button>}</div></div>
+    {master && <div className="owner-line">ثبت‌کننده: {team.profiles?.full_name || 'کاربر'}</div>}
+  </article>;
+}
+
+function AuthScreen({auth,setAuth,authMode,setAuthMode,handleAuth,busy}) {
+  return <div className="auth-page"><div className="auth-decoration deco-a"/><div className="auth-decoration deco-b"/>
+    <div className="auth-brand"><div className="brand-mark"><Users/></div><b>تیم‌یار</b><span>مدیریت هوشمند تیم‌ها</span></div>
+    <div className="auth-card"><div className="auth-icon"><ShieldCheck size={27}/></div><span className="eyebrow">به تیم‌یار خوش آمدید</span><h1>{authMode==='login'?'ورود به حساب کاربری':'ساخت حساب کاربری'}</h1><p>{authMode==='login'?'برای ادامه وارد فضای کاری خود شوید.':'حساب خود را بسازید و اولین تیم را ثبت کنید.'}</p>
+      <form onSubmit={handleAuth} className="auth-form">
+        {authMode==='signup' && <label>نام و نام خانوادگی<input required value={auth.name} onChange={e=>setAuth({...auth,name:e.target.value})} placeholder="نام شما"/></label>}
+        <label>ایمیل<input type="email" required value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})} placeholder="name@example.com" dir="ltr"/></label>
+        <label>رمز عبور<input type="password" minLength={6} required value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})} placeholder="حداقل ۶ کاراکتر" dir="ltr"/></label>
+        <button className="primary-btn auth-submit" disabled={busy}>{busy?'لطفاً صبر کنید':authMode==='login'?'ورود به تیم‌یار':'ثبت‌نام و ایجاد حساب'}</button>
+      </form>
+      <div className="auth-switch">{authMode==='login'?'حساب کاربری ندارید؟':'قبلاً ثبت‌نام کرده‌اید؟'} <button onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'ثبت‌نام کنید':'وارد شوید'}</button></div>
+    </div><div className="auth-foot">امن، ساده و همیشه در دسترس <span>✦</span></div>
+  </div>;
+}
+
+function SetupScreen() {
+  return <div className="setup-page"><div className="setup-card"><div className="brand-mark"><Users/></div><h1>راه‌اندازی تیم‌یار</h1><p>برای اتصال سایت به پایگاه داده، اطلاعات پروژه Supabase را وارد کنید.</p><ol><li>در Supabase یک پروژه بسازید.</li><li>فایل <code>.env.example</code> را به <code>.env</code> تغییر نام دهید.</li><li>آدرس Project URL و کلید anon/public را در آن قرار دهید.</li><li>دستور <code>npm run dev</code> را اجرا و صفحه را تازه‌سازی کنید.</li></ol><div className="setup-note"><ShieldCheck size={18}/> کلید service_role را هرگز در این فایل یا کد مرورگر قرار ندهید.</div></div></div>;
+}
+
+export default App;
