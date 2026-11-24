@@ -20,3 +20,9 @@
 .toast svg{width:17px;height:17px}
 .private-file-hint{font-size:9px;color:#8995b0;background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:7px 9px}
 @keyframes toastEnter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* Display every team member name, not only avatar initials */
+.members-row{display:block;min-height:0;margin-top:14px}
+.member-name-list{display:flex;flex-wrap:wrap;gap:7px}
+.member-name-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:#ffffff08;color:#cbd5e8;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.member-name-chip svg{flex:0 0 auto;color:#8f9fbd}
