@@ -189,7 +189,7 @@ function App() {
   ), [teams, query]);
 
   if (!isConfigured) return <SetupScreen />;
-  if (loading) return <div className="loading-screen"><div className="loader"/><span>در حال آماده‌سازی تیم‌یار...</span></div>;
+  if (loading) return <div className="loading-screen"><div className="loading-brand"><div className="loading-logo"><Users size={34}/></div><div className="loading-title">تیم‌یار</div><div className="loading-subtitle">فضای هوشمند مدیریت تیم‌ها</div><div className="loader"/><span>در حال آماده‌سازی تیم‌یار...</span></div></div>;
   if (!session) return <AuthScreen auth={auth} setAuth={setAuth} authMode={authMode} setAuthMode={setAuthMode} handleAuth={handleAuth} busy={busy} notice={notice} />;
 
   return (
