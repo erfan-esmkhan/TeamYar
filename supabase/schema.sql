@@ -61,6 +61,10 @@ create policy "profiles update own" on public.profiles
 for update to authenticated using (id = (select auth.uid()))
 with check (id = (select auth.uid()));
 
+-- Users may edit their own public profile fields, never their permission role.
+revoke update on public.profiles from authenticated;
+grant update (full_name, avatar_path) on public.profiles to authenticated;
+
 drop policy if exists "teams read own or master" on public.teams;
 drop policy if exists "teams read all authenticated" on public.teams;
 create policy "teams read all authenticated" on public.teams
