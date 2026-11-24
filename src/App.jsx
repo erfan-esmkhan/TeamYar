@@ -27,7 +27,8 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState(null);
-  const [busy, setBusy] = useState(false);\n  const authRequestInFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const authRequestInFlight = useRef(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [form, setForm] = useState({ name: '', members: '', description: '' });
   const [pdf, setPdf] = useState(null);
