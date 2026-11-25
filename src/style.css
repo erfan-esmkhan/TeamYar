@@ -132,3 +132,9 @@
 .phase-file-input{display:none}
 .phase-lock-label{font-size:8px;color:#8994aa;border:1px solid #8994aa33;padding:4px 7px;border-radius:20px}
 @media(max-width:520px){.project-phases{padding:9px}.phase-item{gap:7px;padding:7px}.phase-upload-btn{padding:6px;font-size:8px}}
+
+.phase-toggle-btn{flex-shrink:0;border:1px solid #8275ff55;background:#8275ff15;color:#c9c0ff;border-radius:8px;padding:6px 8px;font-size:9px;white-space:nowrap;cursor:pointer}
+.phase-toggle-btn:hover{background:#8275ff2c}
+.phase-toggle-btn.is-closed{border-color:#55b99b55;background:#55b99b12;color:#8de0c1}
+.phase-toggle-btn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:520px){.phase-toggle-btn{padding:5px 6px;font-size:8px}}
