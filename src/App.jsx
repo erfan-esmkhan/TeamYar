@@ -460,7 +460,7 @@ function App() {
             {managedUsers.length===0 && <div className="empty-state">کاربری برای نمایش وجود ندارد.</div>}
           </div>}
         </section> : null}
-        {activePage === 'settings' ? <AccountSettings profile={{...profile, email: session.user.email}} form={accountForm} setForm={setAccountForm} onSubmit={saveAccountSettings} busy={busy} avatarUrl={avatarUrl} uploadAvatar={uploadAvatar} avatarBusy={avatarBusy} avatarInputRef={avatarInputRef}/> : <>
+        {activePage === 'settings' ? <AccountSettings profile={{...profile, email: session.user.email}} form={accountForm} setForm={setAccountForm} onSubmit={saveAccountSettings} busy={busy} avatarUrl={avatarUrl} uploadAvatar={uploadAvatar} avatarBusy={avatarBusy} avatarInputRef={avatarInputRef}/> : activePage === 'user-management' ? null : <>
         <section className="welcome-card">
           <div className="welcome-content">
             <span className="eyebrow"><Sparkles size={14}/> فضای اختصاصی شما</span>
