@@ -468,8 +468,8 @@ function TeamCard({team, canDelete, canEdit, canUploadPhaseOne, onPdf, onPhaseOn
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
     <div className="members-row">{members.length ? <div className="member-name-list">{members.map((m,i)=><span className="member-name-chip" key={`${m}-${i}`}><UserRound size={13}/>{m}</span>)}</div> : <small>عضوی ثبت نشده</small>}</div>
     <div className="project-phases">
-      <div className="phase-progress-head"><b>پیشرفت پروژه</b><span>۱ از ۵ فاز · ۲۰٪</span></div>
-      <div className="phase-progress-track"><div className="phase-progress-fill"/></div>
+      <div className="phase-progress-head"><b>پیشرفت پروژه</b><span>{team.pdf_path ? "۱ از ۵ فاز · ۲۰٪" : "۰ از ۵ فاز · ۰٪"}</span></div>
+      <div className="phase-progress-track"><div className="phase-progress-fill" style={{ width: team.pdf_path ? "20%" : "0%" }}/></div>
       <div className="phase-list">
         <div className="phase-item phase-open">
           <div className="phase-number">۱</div>
