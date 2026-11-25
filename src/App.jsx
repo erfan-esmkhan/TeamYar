@@ -309,19 +309,12 @@ function App() {
         <div className="brand"><div className="brand-mark"><Users size={23}/></div><div><b>تیم‌یار</b><small>مدیریت هوشمند تیم‌ها</small></div></div>
         <div className="side-label">فضای کاری</div>
         <button className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`} onClick={() => { setActivePage('dashboard'); setMobileNav(false); }}><LayoutDashboard size={18}/> داشبورد</button>
+        <button className={`nav-item ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNav(false); }}><Settings size={18}/> تنظیمات حساب</button>
         <button className="nav-item" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam && !master ? "شما یک تیم ثبت کرده‌اید" : "ثبت تیم جدید"}</button>
         <div className="side-spacer"/>
         <div className="sidebar-help"><Sparkles size={18}/><b>همکاری بهتر، ساده‌تر</b><p>همه فایل‌ها و اعضای تیم‌ها در یک فضای منظم.</p></div>
-        <button className={`nav-item ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNav(false); }}><Settings size={18}/> تنظیمات حساب</button>
-        <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
         <div className="side-foot">ساخته‌شده با ♥ برای همکاری بهتر</div>
-        <div className="creator-nav">
-          <span>Designed & Developed by</span><b className="creator-name">Erfan Esmkhani</b>
-          <div className="creator-links">
-            <a href="https://instagram.com/erfan.esmkhani" target="_blank" rel="noreferrer" aria-label="Instagram" title="@erfan.esmkhani"><Instagram size={19}/></a>
-            <a href="https://github.com/erfan-esmkhan" target="_blank" rel="noreferrer" aria-label="GitHub" title="erfan-esmkhan"><Github size={19}/></a>
-          </div>
-        </div>
+        <button className="nav-item logout" onClick={signOut}><LogOut size={18}/> خروج از حساب</button>
       </aside>
       {mobileNav && <div className="nav-scrim" onClick={() => setMobileNav(false)}/>}
       <main className="main-area">
