@@ -77,8 +77,8 @@ with check (
     select 1 from public.teams t
     where t.id::text = (storage.foldername(name))[2]
       and t.owner_id = (select auth.uid())
-      and substring((storage.foldername(name))[3] from '^phase-([1-5])-') is not null
-      and coalesce((t.phase_status ->> substring((storage.foldername(name))[3] from '^phase-([1-5])-'))::boolean, false) = true
+      and substring(storage.filename(name) from '^phase-([1-5])-') is not null
+      and coalesce((t.phase_status ->> substring(storage.filename(name) from '^phase-([1-5])-'))::boolean, false) = true
   )
 );
 
