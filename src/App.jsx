@@ -277,6 +277,25 @@ function App() {
     } finally { setBusy(false); }
   }
 
+  async function toggleTeamPhase(team, phase, isOpen) {
+    if (!master) return notify('فقط مسترها می‌توانند وضعیت فازها را تغییر دهند.', 'error');
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc('set_team_phase_status', {
+        p_team_id: team.id,
+        p_phase: phase,
+        p_open: isOpen
+      });
+      if (error) throw error;
+      setTeams(old => old.map(item => item.id === team.id
+        ? { ...item, phase_status: { ...(item.phase_status || { '1': true }), [String(phase)]: isOpen } }
+        : item));
+      notify(isOpen ? `فاز ${phase} باز شد.` : `فاز ${phase} بسته شد.`);
+    } catch (e) {
+      notify(messageOf(e), 'error');
+    } finally { setBusy(false); }
+  }
+
   async function uploadPhaseOne(team, file, input) {
     if (!file) return;
     if (file.type !== 'application/pdf' || file.size > 15 * 1024 * 1024) {
@@ -385,7 +404,7 @@ function App() {
           <div className="section-heading"><div><h2>تیم‌های ثبت‌شده</h2><p>{master ? "حساب مدیر کل امکان ثبت نامحدود تیم را دارد." : myTeam ? "شما قبلاً تیم خود را ثبت کرده‌اید؛ هر حساب عادی فقط یک تیم می‌تواند ثبت کند." : "هر حساب عادی امکان ثبت فقط یک تیم را دارد."} نمایش اطلاعات، اعضا و فایل PDF تیم‌ها برای کاربران واردشده.</p></div><span className="count-pill">{filtered.length} تیم</span></div>
           <div className="toolbar"><div className="search-box"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو بر اساس نام تیم یا اعضا..."/></div><button className="outline-btn" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={17}/> {myTeam && !master ? "ثبت تیم انجام شده" : "تیم جدید"}</button></div>
           {filtered.length === 0 ? <div className="empty-state"><div className="empty-icon"><FolderOpen size={34}/></div><h3>{query ? 'نتیجه‌ای پیدا نشد' : 'هنوز تیمی ثبت نشده!'}</h3><p>{query ? 'عبارت دیگری را امتحان کن.' : 'اولین تیم خودت را بساز و فایل PDF آن را بارگذاری کن.'}</p>{!query && (!myTeam || master) && <button className="primary-btn" onClick={()=>setShowForm(true)}><Plus size={17}/> ثبت اولین تیم</button>}</div> :
-            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} canDelete={master || team.owner_id === session.user.id} canEdit={master} canUploadPhaseOne={master || team.owner_id === session.user.id} onPdf={openPdf} onPhaseOneUpload={uploadPhaseOne} onEdit={startEditTeam} onDelete={deleteTeam}/>) }</div>}
+            <div className="team-grid">{filtered.map(team => <TeamCard key={team.id} team={team} canDelete={master || team.owner_id === session.user.id} canEdit={master} canUploadPhaseOne={master || team.owner_id === session.user.id} onPdf={openPdf} onPhaseOneUpload={uploadPhaseOne} onTogglePhase={toggleTeamPhase} onEdit={startEditTeam} onDelete={deleteTeam}/>) }</div>}
         </section>
         <footer className="footer">
           <div>© {new Date().getFullYear()} تیم‌یار — همراه تیم‌های موفق</div>
@@ -459,31 +478,31 @@ function Stat({icon,label,value,color,text}) {
   return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><span>{label}</span><strong className={text?'stat-text':''}>{value}</strong></div></div>;
 }
 
-function TeamCard({team, canDelete, canEdit, canUploadPhaseOne, onPdf, onPhaseOneUpload, onEdit, onDelete}) {
+function TeamCard({team, canDelete, canEdit, canUploadPhaseOne, onPdf, onPhaseOneUpload, onTogglePhase, onEdit, onDelete}) {
   const members = team.members || [];
   const phaseInput = useRef(null);
+  const phaseStatus = team.phase_status || { '1': true, '2': false, '3': false, '4': false, '5': false };
+  const openCount = [1,2,3,4,5].filter(n => phaseStatus[String(n)] === true).length;
+  const phaseNames = ['فاز اول پروژه','فاز دوم پروژه','فاز سوم پروژه','فاز چهارم پروژه','فاز پنجم پروژه'];
   return <article className="team-card">
     <div className="team-card-top"><div className="team-symbol"><Users size={22}/></div><span className="status"><i/> ثبت‌شده</span></div>
     <h3>{team.name}</h3><p className="team-desc">{team.description || 'برای این تیم توضیحی ثبت نشده است.'}</p>
     <div className="team-meta"><span><UserRound size={15}/> {members.length} عضو</span><span><Clock3 size={15}/> {prettyDate(team.created_at)}</span></div>
     <div className="members-row">{members.length ? <div className="member-name-list">{members.map((m,i)=><span className="member-name-chip" key={`${m}-${i}`}><UserRound size={13}/>{m}</span>)}</div> : <small>عضوی ثبت نشده</small>}</div>
     <div className="project-phases">
-      <div className="phase-progress-head"><b>پیشرفت پروژه</b><span>{team.pdf_path ? "۱ از ۵ فاز · ۲۰٪" : "۰ از ۵ فاز · ۰٪"}</span></div>
-      <div className="phase-progress-track"><div className="phase-progress-fill" style={{ width: team.pdf_path ? "20%" : "0%" }}/></div>
+      <div className="phase-progress-head"><b>پیشرفت پروژه</b><span>{openCount} از ۵ فاز · {openCount * 20}٪</span></div>
+      <div className="phase-progress-track"><div className="phase-progress-fill" style={{ width: `${openCount * 20}%` }}/></div>
       <div className="phase-list">
-        <div className="phase-item phase-open">
-          <div className="phase-number">۱</div>
-          <div className="phase-info"><b>فاز اول پروژه</b><small>{team.pdf_path ? 'فایل PDF ارسال شده است' : 'هنوز فایلی ارسال نشده'}</small></div>
-          <div className="phase-actions">
-            {team.pdf_path && <button className="icon-btn pdf-btn" title="مشاهده PDF فاز اول" onClick={()=>onPdf(team)}><Eye size={16}/></button>}
-            {canUploadPhaseOne && <><input ref={phaseInput} className="phase-file-input" type="file" accept="application/pdf,.pdf" onChange={e=>onPhaseOneUpload(team,e.target.files?.[0],e.target)}/><button className="phase-upload-btn" type="button" onClick={()=>phaseInput.current?.click()}><UploadCloud size={15}/>{team.pdf_path ? 'تعویض PDF' : 'ارسال PDF'}</button></>}
-          </div>
-        </div>
-        {[2,3,4,5].map(n=><div className="phase-item phase-locked" key={n}>
-          <div className="phase-number"><span className="phase-lock-symbol">🔒</span></div>
-          <div className="phase-info"><b>{['','فاز اول پروژه','فاز دوم پروژه','فاز سوم پروژه','فاز چهارم پروژه','فاز پنجم پروژه'][n]}</b><small>این فاز هنوز فعال نشده است</small></div>
-          <span className="phase-lock-label">بسته</span>
-        </div>)}
+        {[1,2,3,4,5].map(n => {
+          const isOpen = phaseStatus[String(n)] === true;
+          return <div className={`phase-item ${isOpen ? 'phase-open' : 'phase-locked'}`} key={n}>
+            <div className="phase-number">{isOpen ? n : <span className="phase-lock-symbol">🔒</span>}</div>
+            <div className="phase-info"><b>{phaseNames[n-1]}</b><small>{n === 1 ? (team.pdf_path ? 'فایل PDF ارسال شده است' : 'هنوز فایلی ارسال نشده') : (isOpen ? 'این فاز فعال است' : 'این فاز هنوز فعال نشده است')}</small></div>
+            {n === 1 && isOpen && team.pdf_path && <button className="icon-btn pdf-btn" title="مشاهده PDF فاز اول" onClick={()=>onPdf(team)}><Eye size={16}/></button>}
+            {n === 1 && isOpen && canUploadPhaseOne && <><input ref={phaseInput} className="phase-file-input" type="file" accept="application/pdf,.pdf" onChange={e=>onPhaseOneUpload(team,e.target.files?.[0],e.target)}/><button className="phase-upload-btn" type="button" onClick={()=>phaseInput.current?.click()}><UploadCloud size={15}/>{team.pdf_path ? 'تعویض PDF' : 'ارسال PDF'}</button></>}
+            {canEdit ? <button className={`phase-toggle-btn ${isOpen ? 'is-open' : 'is-closed'}`} type="button" disabled={false} onClick={()=>onTogglePhase(team,n,!isOpen)}>{isOpen ? '🔓 بستن' : '🔓 باز کردن'}</button> : <span className="phase-lock-label">{isOpen ? 'باز' : 'بسته'}</span>}
+          </div>;
+        })}
       </div>
     </div>
     <div className="card-divider"/>
