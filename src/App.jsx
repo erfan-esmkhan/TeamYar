@@ -205,7 +205,7 @@ function App() {
       const teamId = crypto.randomUUID();
       let path = null;
       if (pdf) {
-        path = `${session.user.id}/${teamId}/${Date.now()}-${pdf.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        path = `${session.user.id}/${teamId}/phase-1-${Date.now()}-${pdf.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
         const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(path, pdf, {
           contentType: 'application/pdf', upsert: false
         });
@@ -219,6 +219,12 @@ function App() {
       if (error) {
         if (path) await supabase.storage.from('team-pdfs').remove([path]);
         throw error;
+      }
+      if (path) {
+        const { error: phaseFileError } = await supabase.from('phase_files').insert({
+          team_id: teamId, phase: 1, file_path: path, file_name: pdf.name
+        });
+        if (phaseFileError) throw phaseFileError;
       }
       setShowForm(false); setForm({ name: '', members: '', description: '' }); setPdf(null);
       notify('تیم با موفقیت ثبت شد.');
