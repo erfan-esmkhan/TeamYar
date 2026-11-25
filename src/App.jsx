@@ -13,6 +13,7 @@ const messageOf = (error) => {
   if (error?.code === 'over_email_send_rate_limit') return 'محدودیت ارسال ایمیل Supabase فعال شده است. لطفاً کمی صبر کنید و دوباره تلاش کنید؛ برای استفاده پایدار، سرویس SMTP اختصاصی تنظیم کنید.';
   if (error?.code === 'over_request_rate_limit' || error?.status === 429) return 'تعداد درخواست‌ها بیش از حد مجاز است. چند دقیقه صبر کنید و دوباره تلاش کنید.';
   if (error?.code === 'user_already_exists') return 'این ایمیل قبلاً ثبت‌نام کرده است. از بخش ورود استفاده کنید.';
+  if (error?.message?.includes('ONE_TEAM_PER_ACCOUNT')) return 'این حساب قبلاً یک تیم ثبت کرده است. اگر نقش شما مستر یا سوپرادمین است، لطفاً پس از اجرای اصلاح دیتابیس دوباره تلاش کنید.';
   if (error?.message?.includes('TEAM_PERSON_ALREADY_REGISTERED')) return 'یکی از اعضا یا ثبت‌کننده این تیم قبلاً در تیم دیگری ثبت شده است. هر شخص فقط می‌تواند عضو یک تیم باشد.';
   if (error?.message?.includes('TEAM_NAME_ALREADY_EXISTS')) return 'این نام تیم قبلاً ثبت شده است. لطفاً نام دیگری انتخاب کنید.';
   if (error?.constraint === 'teams_one_team_per_owner_idx') return 'شما قبلاً یک تیم ثبت کرده‌اید؛ هر حساب فقط امکان ثبت یک تیم را دارد.';
