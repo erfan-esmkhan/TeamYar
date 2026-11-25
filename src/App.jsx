@@ -198,24 +198,26 @@ function App() {
     e.preventDefault();
     if (myTeam && !master) return notify('شما قبلاً یک تیم ثبت کرده‌اید و امکان ثبت تیم دوم را ندارید.', 'error');
     if (!form.name.trim()) return notify('نام تیم را وارد کنید.', 'error');
-    if (!pdf) return notify('لطفاً فایل PDF تیم را انتخاب کنید.', 'error');
-    if (pdf.type !== 'application/pdf' || pdf.size > 15 * 1024 * 1024)
+    if (pdf && (pdf.type !== 'application/pdf' || pdf.size > 15 * 1024 * 1024))
       return notify('فقط PDF با حجم حداکثر ۱۵ مگابایت مجاز است.', 'error');
     setBusy(true);
     try {
       const teamId = crypto.randomUUID();
-      const path = `${session.user.id}/${teamId}/${Date.now()}-${pdf.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-      const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(path, pdf, {
-        contentType: 'application/pdf', upsert: false
-      });
-      if (uploadError) throw uploadError;
+      let path = null;
+      if (pdf) {
+        path = `${session.user.id}/${teamId}/${Date.now()}-${pdf.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(path, pdf, {
+          contentType: 'application/pdf', upsert: false
+        });
+        if (uploadError) throw uploadError;
+      }
       const members = form.members.split('\n').map(x => x.trim()).filter(Boolean);
       const { error } = await supabase.from('teams').insert({
         id: teamId, owner_id: session.user.id, name: form.name.trim(),
         members, description: form.description.trim(), pdf_path: path
       });
       if (error) {
-        await supabase.storage.from('team-pdfs').remove([path]);
+        if (path) await supabase.storage.from('team-pdfs').remove([path]);
         throw error;
       }
       setShowForm(false); setForm({ name: '', members: '', description: '' }); setPdf(null);
@@ -402,7 +404,7 @@ function App() {
           <label>نام تیم <span>*</span><input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً تیم توسعه وب" required maxLength={80}/></label>
           <label>اعضای تیم <small>هر عضو را در یک خط بنویسید</small><textarea value={form.members} onChange={e=>setForm({...form,members:e.target.value})} placeholder={'عرفان اسم‌خانی\nعلی رضایی\nسارا محمدی'} rows={4}/></label>
           <label>توضیحات <small>اختیاری</small><textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="توضیح کوتاهی درباره پروژه یا فعالیت تیم..." rows={3}/></label>
-          <label className="upload-label">فایل PDF فاز اول پروژه <span>*</span><input type="file" accept="application/pdf,.pdf" onChange={e=>setPdf(e.target.files?.[0] || null)}/><div className="upload-box"><UploadCloud size={26}/><b>{pdf ? pdf.name : 'برای انتخاب فایل کلیک کنید'}</b><small>PDF · حداکثر ۱۵ مگابایت</small></div></label>
+          <label className="upload-label">فایل PDF فاز اول پروژه <small>اختیاری؛ می‌توانید بعداً از بخش فاز اول ارسال کنید</small><input type="file" accept="application/pdf,.pdf" onChange={e=>setPdf(e.target.files?.[0] || null)}/><div className="upload-box"><UploadCloud size={26}/><b>{pdf ? pdf.name : 'برای انتخاب فایل کلیک کنید'}</b><small>PDF · حداکثر ۱۵ مگابایت</small></div></label>
           <div className="form-actions"><button type="button" className="outline-btn" onClick={()=>setShowForm(false)}>انصراف</button><button disabled={busy} className="primary-btn">{busy ? 'در حال ثبت...' : <><Plus size={17}/> ثبت تیم</>}</button></div>
         </form>
       </div></div>}
