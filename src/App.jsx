@@ -74,12 +74,12 @@ function App() {
     setLoading(true);
     const [{ data: p, error: pe }, { data: t, error: te }] = await Promise.all([
       supabase.from('profiles').select('id, full_name, role, avatar_path').eq('id', session.user.id).single(),
-      supabase.from('teams').select('id, name, members, description, pdf_path, created_at, owner_id, profiles(full_name, avatar_path)').order('created_at', { ascending: false })
+      supabase.from('teams').select('id, name, members, description, pdf_path, phase_status, created_at, owner_id, profiles(full_name, avatar_path), phase_files(id, phase, file_path, file_name, uploaded_at)').order('created_at', { ascending: false })
     ]);
     if (pe) notify(messageOf(pe), 'error');
     if (te) notify(messageOf(te), 'error');
     setProfile(p || null);
-    setTeams(t || []);
+    setTeams((t || []).map(team => ({ ...team, phase_files: team.phase_files || [] })));
     setLoading(false);
   }
 
@@ -296,10 +296,15 @@ function App() {
     } finally { setBusy(false); }
   }
 
-  async function uploadPhaseOne(team, file, input) {
+  async function uploadPhaseOne(team, phase, file, input) {
     if (!file) return;
     if (file.type !== 'application/pdf' || file.size > 15 * 1024 * 1024) {
       notify('فقط فایل PDF با حجم حداکثر ۱۵ مگابایت مجاز است.', 'error');
+      if (input) input.value = '';
+      return;
+    }
+    if (!team.phase_status?.[String(phase)]) {
+      notify('این فاز بسته است و امکان ارسال یا تغییر فایل وجود ندارد.', 'error');
       if (input) input.value = '';
       return;
     }
@@ -307,19 +312,21 @@ function App() {
     let newPath = null;
     try {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      newPath = `${session.user.id}/${team.id}/phase-1-${Date.now()}-${safeName}`;
+      newPath = `${session.user.id}/${team.id}/phase-${phase}-${Date.now()}-${safeName}`;
       const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(newPath, file, {
         contentType: 'application/pdf', upsert: false
       });
       if (uploadError) throw uploadError;
-      const { error: updateError } = await supabase.from('teams').update({ pdf_path: newPath }).eq('id', team.id);
-      if (updateError) throw updateError;
-      if (team.pdf_path) {
-        const { error: removeError } = await supabase.storage.from('team-pdfs').remove([team.pdf_path]);
-        if (removeError) console.warn('Previous phase-one PDF could not be removed:', removeError.message);
-      }
-      setTeams(old => old.map(item => item.id === team.id ? { ...item, pdf_path: newPath } : item));
-      notify('فایل فاز اول پروژه با موفقیت بارگذاری شد.');
+      const existing = (team.phase_files || []).find(item => item.phase === phase);
+      const payload = { team_id: team.id, phase, file_path: newPath, file_name: file.name, uploaded_at: new Date().toISOString() };
+      const { error: saveError } = existing
+        ? await supabase.from('phase_files').update(payload).eq('id', existing.id)
+        : await supabase.from('phase_files').insert(payload);
+      if (saveError) throw saveError;
+      setTeams(old => old.map(item => item.id === team.id
+        ? { ...item, phase_files: [...(item.phase_files || []).filter(x => x.phase !== phase), { ...payload, id: existing?.id || crypto.randomUUID() }] }
+        : item));
+      notify(`فایل PDF فاز ${phase} با موفقیت بارگذاری شد.`);
     } catch (e) {
       if (newPath) await supabase.storage.from('team-pdfs').remove([newPath]);
       notify(messageOf(e), 'error');
@@ -329,8 +336,11 @@ function App() {
     }
   }
 
-  async function openPdf(team) {
-    const { data, error } = await supabase.storage.from('team-pdfs').createSignedUrl(team.pdf_path, 60);
+  async function openPdf(team, phase = 1) {
+    const submission = (team.phase_files || []).find(item => item.phase === phase);
+    const path = submission?.file_path || (phase === 1 ? team.pdf_path : null);
+    if (!path) return notify('برای این فاز هنوز فایلی ثبت نشده است.', 'error');
+    const { data, error } = await supabase.storage.from('team-pdfs').createSignedUrl(path, 60);
     if (error) return notify(messageOf(error), 'error');
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
@@ -480,7 +490,7 @@ function Stat({icon,label,value,color,text}) {
 
 function TeamCard({team, canDelete, canEdit, canUploadPhaseOne, onPdf, onPhaseOneUpload, onTogglePhase, onEdit, onDelete}) {
   const members = team.members || [];
-  const phaseInput = useRef(null);
+  const phaseInputs = useRef({});
   const phaseStatus = team.phase_status || { '1': true, '2': false, '3': false, '4': false, '5': false };
   const openCount = [1,2,3,4,5].filter(n => phaseStatus[String(n)] === true).length;
   const phaseNames = ['فاز اول پروژه','فاز دوم پروژه','فاز سوم پروژه','فاز چهارم پروژه','فاز پنجم پروژه'];
@@ -497,9 +507,9 @@ function TeamCard({team, canDelete, canEdit, canUploadPhaseOne, onPdf, onPhaseOn
           const isOpen = phaseStatus[String(n)] === true;
           return <div className={`phase-item ${isOpen ? 'phase-open' : 'phase-locked'}`} key={n}>
             <div className="phase-number">{isOpen ? n : <span className="phase-lock-symbol">🔒</span>}</div>
-            <div className="phase-info"><b>{phaseNames[n-1]}</b><small>{n === 1 ? (team.pdf_path ? 'فایل PDF ارسال شده است' : 'هنوز فایلی ارسال نشده') : (isOpen ? 'این فاز فعال است' : 'این فاز هنوز فعال نشده است')}</small></div>
-            {n === 1 && isOpen && team.pdf_path && <button className="icon-btn pdf-btn" title="مشاهده PDF فاز اول" onClick={()=>onPdf(team)}><Eye size={16}/></button>}
-            {n === 1 && isOpen && canUploadPhaseOne && <><input ref={phaseInput} className="phase-file-input" type="file" accept="application/pdf,.pdf" onChange={e=>onPhaseOneUpload(team,e.target.files?.[0],e.target)}/><button className="phase-upload-btn" type="button" onClick={()=>phaseInput.current?.click()}><UploadCloud size={15}/>{team.pdf_path ? 'تعویض PDF' : 'ارسال PDF'}</button></>}
+            <div className="phase-info"><b>{phaseNames[n-1]}</b><small>{team.phase_files?.some(item => item.phase === n) || (n === 1 && team.pdf_path) ? 'فایل PDF ارسال شده است' : (isOpen ? 'آماده دریافت فایل PDF' : 'این فاز بسته است')}</small></div>
+            {(team.phase_files?.some(item => item.phase === n) || (n === 1 && team.pdf_path)) && <button className="icon-btn pdf-btn" title={`مشاهده PDF فاز ${n}`} onClick={()=>onPdf(team, n)}><Eye size={16}/></button>}
+            {isOpen && canUploadPhaseOne && <><input ref={el => phaseInputs.current[n] = el} className="phase-file-input" type="file" accept="application/pdf,.pdf" onChange={e=>onPhaseOneUpload(team,n,e.target.files?.[0],e.target)}/><button className="phase-upload-btn" type="button" onClick={()=>phaseInputs.current[n]?.click()}><UploadCloud size={15}/>{team.phase_files?.some(item => item.phase === n) ? 'تعویض PDF' : 'ارسال PDF'}</button></>}
             {canEdit ? <button className={`phase-toggle-btn ${isOpen ? 'is-open' : 'is-closed'}`} type="button" disabled={false} onClick={()=>onTogglePhase(team,n,!isOpen)}>{isOpen ? '🔓 بستن' : '🔓 باز کردن'}</button> : <span className="phase-lock-label">{isOpen ? 'باز' : 'بسته'}</span>}
           </div>;
         })}
