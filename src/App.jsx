@@ -206,10 +206,13 @@ function App() {
     let teamCreated = false;
     try {
       const members = form.members.split('\n').map(x => x.trim()).filter(Boolean);
-      // Create the team first: Storage RLS checks that this team already exists.
-      const { error: insertError } = await supabase.from('teams').insert({
-        id: teamId, owner_id: session.user.id, name: form.name.trim(),
-        members, description: form.description.trim(), pdf_path: null
+      // Create through a narrowly scoped SECURITY DEFINER RPC to avoid
+      // conflicting table INSERT policies while still binding ownership to auth.uid().
+      const { error: insertError } = await supabase.rpc('create_team', {
+        p_team_id: teamId,
+        p_name: form.name.trim(),
+        p_members: members,
+        p_description: form.description.trim()
       });
       if (insertError) throw insertError;
       teamCreated = true;
