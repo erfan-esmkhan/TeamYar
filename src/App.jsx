@@ -201,36 +201,43 @@ function App() {
     if (pdf && (pdf.type !== 'application/pdf' || pdf.size > 15 * 1024 * 1024))
       return notify('فقط PDF با حجم حداکثر ۱۵ مگابایت مجاز است.', 'error');
     setBusy(true);
+    const teamId = crypto.randomUUID();
+    let path = null;
+    let teamCreated = false;
     try {
-      const teamId = crypto.randomUUID();
-      let path = null;
+      const members = form.members.split('\n').map(x => x.trim()).filter(Boolean);
+      // Create the team first: Storage RLS checks that this team already exists.
+      const { error: insertError } = await supabase.from('teams').insert({
+        id: teamId, owner_id: session.user.id, name: form.name.trim(),
+        members, description: form.description.trim(), pdf_path: null
+      });
+      if (insertError) throw insertError;
+      teamCreated = true;
+
       if (pdf) {
         path = `${session.user.id}/${teamId}/phase-1-${Date.now()}-${pdf.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
         const { error: uploadError } = await supabase.storage.from('team-pdfs').upload(path, pdf, {
           contentType: 'application/pdf', upsert: false
         });
         if (uploadError) throw uploadError;
-      }
-      const members = form.members.split('\n').map(x => x.trim()).filter(Boolean);
-      const { error } = await supabase.from('teams').insert({
-        id: teamId, owner_id: session.user.id, name: form.name.trim(),
-        members, description: form.description.trim(), pdf_path: path
-      });
-      if (error) {
-        if (path) await supabase.storage.from('team-pdfs').remove([path]);
-        throw error;
-      }
-      if (path) {
+
+        const { error: updateError } = await supabase.from('teams').update({ pdf_path: path }).eq('id', teamId);
+        if (updateError) throw updateError;
+
         const { error: phaseFileError } = await supabase.from('phase_files').insert({
           team_id: teamId, phase: 1, file_path: path, file_name: pdf.name
         });
         if (phaseFileError) throw phaseFileError;
       }
+
       setShowForm(false); setForm({ name: '', members: '', description: '' }); setPdf(null);
       notify('تیم با موفقیت ثبت شد.');
       await loadWorkspace();
-    } catch (e) { notify(messageOf(e), 'error'); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (path) await supabase.storage.from('team-pdfs').remove([path]);
+      if (teamCreated) await supabase.from('teams').delete().eq('id', teamId);
+      notify(messageOf(e), 'error');
+    } finally { setBusy(false); }
   }
 
   function startEditTeam(team) {
