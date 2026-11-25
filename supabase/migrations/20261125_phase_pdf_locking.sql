@@ -1,4 +1,8 @@
 -- TeamYar: per-phase PDF submissions with server-side locking.
+-- Phase status must only be changed through the master-only SECURITY DEFINER RPC.
+revoke update on public.teams from authenticated;
+grant update (name, members, description, pdf_path) on public.teams to authenticated;
+
 create table if not exists public.phase_files (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id) on delete cascade,
