@@ -405,7 +405,7 @@ function AccountSettings({ profile, form, setForm, onSubmit, busy, avatarUrl, up
       <label className="settings-field">نام و نام خانوادگی
         <input value={form.fullName} onChange={e => setForm(old => ({ ...old, fullName: e.target.value }))} placeholder="نام خود را وارد کنید" maxLength={80} required/>
       </label>
-      <div className="settings-readonly"><span>ایمیل حساب</span><b>{profile?.email || 'ایمیل ثبت‌شده'}</b><small>با قسمت شوخی نکن !</small></div>
+      <div className="settings-readonly"><span>ایمیل حساب</span><b>{profile?.email || 'ایمیل ثبت‌شده'}</b><small>با این قسمت شوخی نکن !</small></div>
       <div className="settings-divider"/>
       <div className="settings-section-title"><KeyRound size={18}/><div><b>تغییر رمز عبور</b><small>اگر قصد تغییر رمز ندارید، فیلدها را خالی بگذارید</small></div></div>
       <label className="settings-field">رمز عبور جدید
