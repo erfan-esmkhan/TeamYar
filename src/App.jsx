@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, LayoutDashboard, Plus, Search, FileText, LogOut, Crown,
   ShieldCheck, UploadCloud, Trash2, Download, X, Menu, Sparkles,
-  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, EyeOff, Instagram, Github, Camera, Settings, KeyRound, Save, Pencil
+  FolderOpen, UserRound, Clock3, CheckCircle2, AlertCircle, Eye, EyeOff, Instagram, Github, Camera, Settings, KeyRound, Save, Pencil, Shield, SearchCheck
 } from 'lucide-react';
 import { supabase, isConfigured } from './supabase';
 
@@ -40,12 +40,16 @@ function App() {
   const [pdf, setPdf] = useState(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [activePage, setActivePage] = useState('dashboard');
+  const [managedUsers, setManagedUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
   const [accountForm, setAccountForm] = useState({ fullName: '', password: '', confirmPassword: '' });
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const avatarInputRef = useRef(null);
 
-  const master = profile?.role === 'master';
+  const superadmin = profile?.role === 'superadmin';
+  const master = profile?.role === 'master' || superadmin;
 
   useEffect(() => {
     if (profile) setAccountForm(old => ({ ...old, fullName: profile.full_name || '' }));
@@ -81,6 +85,32 @@ function App() {
     setProfile(p || null);
     setTeams((t || []).map(team => ({ ...team, phase_files: team.phase_files || [] })));
     setLoading(false);
+  }
+
+  async function loadManagedUsers() {
+    if (!superadmin) return;
+    setUsersLoading(true);
+    const { data, error } = await supabase.rpc('superadmin_list_users');
+    if (error) notify(messageOf(error), 'error');
+    else setManagedUsers(data || []);
+    setUsersLoading(false);
+  }
+
+  async function changeUserRole(user, role) {
+    if (!superadmin) return;
+    const action = role === 'master' ? 'مستر' : 'کاربر عادی';
+    if (!window.confirm(`نقش «${user.full_name || user.email}» به ${action} تغییر کند؟`)) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('superadmin_set_user_role', {
+      p_user_id: user.id,
+      p_new_role: role
+    });
+    if (error) notify(messageOf(error), 'error');
+    else {
+      notify(`سطح دسترسی کاربر به ${action} تغییر کرد.`);
+      await loadManagedUsers();
+    }
+    setBusy(false);
   }
 
   function notify(text, type='success') {
@@ -399,6 +429,7 @@ function App() {
         <button className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`} onClick={() => { setActivePage('dashboard'); setMobileNav(false); }}><LayoutDashboard size={18}/> داشبورد</button>
         <button className={`nav-item ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNav(false); }}><Settings size={18}/> تنظیمات حساب</button>
         <button className="nav-item" disabled={!!myTeam && !master} onClick={() => setShowForm(true)}><Plus size={18}/> {myTeam && !master ? "شما یک تیم ثبت کرده‌اید" : "ثبت تیم جدید"}</button>
+        {superadmin && <button className={`nav-item ${activePage === 'user-management' ? 'active' : ''}`} onClick={() => { setActivePage('user-management'); setMobileNav(false); loadManagedUsers(); }}><Shield size={18}/> مدیریت کاربران</button>}
         <div className="side-spacer"/>
         <div className="sidebar-help"><Sparkles size={18}/><b>همکاری بهتر، ساده‌تر</b><p>همه فایل‌ها و اعضای تیم‌ها در یک فضای منظم.</p></div>
         <div className="side-foot">ساخته‌شده با ♥ برای همکاری بهتر</div>
@@ -408,14 +439,27 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu/></button>
-          <div><div className="breadcrumb">فضای کاری <span>/</span> {activePage === 'settings' ? 'تنظیمات حساب' : 'داشبورد'}</div><div className="top-title">{activePage === 'settings' ? 'تنظیمات حساب' : 'داشبورد'}</div></div>
+          <div><div className="breadcrumb">فضای کاری <span>/</span> {activePage === 'settings' ? 'تنظیمات حساب' : activePage === 'user-management' ? 'مدیریت کاربران' : 'داشبورد'}</div><div className="top-title">{activePage === 'settings' ? 'تنظیمات حساب' : activePage === 'user-management' ? 'مدیریت کاربران' : 'داشبورد'}</div></div>
           <div className="top-user">
             <div className="avatar">{profile?.avatar_path ? <img src={avatarUrl(profile.avatar_path)} alt="تصویر پروفایل"/> : initials(profile?.full_name)}</div>
-            <div className="user-meta"><b>{profile?.full_name || session.user.email}</b><span>{master ? 'مدیر کل' : 'کاربر عادی'}</span></div>
-            {master && <span className="role-pill"><Crown size={13}/> مستر</span>}
+            <div className="user-meta"><b>{profile?.full_name || session.user.email}</b><span>{superadmin ? 'سوپرادمین' : master ? 'مستر' : 'کاربر عادی'}</span></div>
+            {superadmin ? <span className="role-pill superadmin-pill"><Shield size={13}/> سوپرادمین</span> : master && <span className="role-pill"><Crown size={13}/> مستر</span>}
           </div>
         </header>
 
+        {activePage === 'user-management' && superadmin ? <section className="user-management-page">
+          <div className="section-heading"><div><h2>مدیریت سطح دسترسی</h2><p>فهرست کاربران و مسترها؛ فقط سوپرادمین امکان تغییر نقش دارد.</p></div><span className="count-pill">{managedUsers.length} حساب</span></div>
+          <div className="toolbar"><div className="search-box"><SearchCheck size={18}/><input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="جستجو بر اساس نام یا ایمیل..."/></div><button className="outline-btn" onClick={loadManagedUsers} disabled={usersLoading}><Users size={16}/> بروزرسانی</button></div>
+          {usersLoading ? <div className="empty-state">در حال دریافت کاربران...</div> : <div className="managed-users-list">
+            {managedUsers.filter(u=>`${u.full_name || ''} ${u.email || ''}`.toLowerCase().includes(userSearch.toLowerCase())).map(user=><article className="managed-user-card" key={user.id}>
+              <div className="managed-user-avatar">{initials(user.full_name || user.email || '')}</div>
+              <div className="managed-user-info"><b>{user.full_name || 'بدون نام'}</b><span>{user.email}</span></div>
+              <span className={`managed-role role-${user.role}`}>{user.role === 'superadmin' ? 'سوپرادمین' : user.role === 'master' ? 'مستر' : 'کاربر عادی'}</span>
+              {user.role === 'user' ? <button className="role-action promote" disabled={busy} onClick={()=>changeUserRole(user,'master')}><Crown size={15}/> ارتقا به مستر</button> : user.role === 'master' ? <button className="role-action demote" disabled={busy} onClick={()=>changeUserRole(user,'user')}><Shield size={15}/> تبدیل به کاربر</button> : <span className="superadmin-self-label">دسترسی ارشد</span>}
+            </article>)}
+            {managedUsers.length===0 && <div className="empty-state">کاربری برای نمایش وجود ندارد.</div>}
+          </div>}
+        </section> : null}
         {activePage === 'settings' ? <AccountSettings profile={{...profile, email: session.user.email}} form={accountForm} setForm={setAccountForm} onSubmit={saveAccountSettings} busy={busy} avatarUrl={avatarUrl} uploadAvatar={uploadAvatar} avatarBusy={avatarBusy} avatarInputRef={avatarInputRef}/> : <>
         <section className="welcome-card">
           <div className="welcome-content">
@@ -431,7 +475,7 @@ function App() {
           <Stat icon={<Users/>} label="تعداد تیم‌ها" value={teams.length} color="purple"/>
           <Stat icon={<UserRound/>} label="مجموع اعضای تیم‌ها" value={teams.reduce((n,t)=>n+(t.members?.length||0),0)} color="blue"/>
           <Stat icon={<FileText/>} label="فایل‌های PDF" value={teams.filter(t=>t.pdf_path).length} color="green"/>
-          <Stat icon={master ? <Crown/> : <ShieldCheck/>} label="سطح دسترسی" value={master ? 'مستر' : 'عادی'} color="orange" text/>
+          <Stat icon={master ? <Crown/> : <ShieldCheck/>} label="سطح دسترسی" value={superadmin ? 'سوپرادمین' : master ? 'مستر' : 'عادی'} color="orange" text/>
         </section>
 
         <section className="content-section">
