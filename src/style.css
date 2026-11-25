@@ -138,3 +138,19 @@
 .phase-toggle-btn.is-closed{border-color:#55b99b55;background:#55b99b12;color:#8de0c1}
 .phase-toggle-btn:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:520px){.phase-toggle-btn{padding:5px 6px;font-size:8px}}
+
+.user-management-page{margin-top:34px}
+.managed-users-list{display:grid;gap:10px;margin-top:14px}
+.managed-user-card{display:flex;align-items:center;gap:12px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}
+.managed-user-avatar{width:40px;height:40px;flex-shrink:0;border-radius:12px;background:linear-gradient(135deg,#8975ff,#4c91ed);display:grid;place-items:center;font-weight:800}
+.managed-user-info{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.managed-user-info b{font-size:12px}.managed-user-info span{font-size:10px;color:var(--muted);direction:ltr;text-align:right;overflow-wrap:anywhere}
+.managed-role{font-size:10px;padding:6px 9px;border-radius:20px;white-space:nowrap;background:#ffffff0b;color:#aebbd5}
+.managed-role.role-master{color:#eacb79;background:#d9a93b18}
+.managed-role.role-superadmin{color:#b9adff;background:#8272ff22}
+.role-action{border:1px solid var(--line);border-radius:9px;padding:8px 10px;display:flex;align-items:center;gap:6px;font-size:10px;white-space:nowrap}
+.role-action.promote{background:#8272ff18;border-color:#8272ff55;color:#c9c0ff}
+.role-action.demote{background:#f18b9a12;border-color:#f18b9a44;color:#f4a0ad}
+.superadmin-self-label{font-size:9px;color:#b9adff}
+.superadmin-pill{color:#c8bfff;background:#8272ff20;border-color:#8272ff55}
+@media(max-width:600px){.managed-user-card{flex-wrap:wrap}.managed-user-info{min-width:calc(100% - 65px)}.managed-role{margin-right:50px}.role-action{margin-right:auto}}
