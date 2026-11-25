@@ -77,7 +77,8 @@ with check (
     select 1 from public.teams t
     where t.id::text = (storage.foldername(name))[2]
       and t.owner_id = (select auth.uid())
-      and coalesce((t.phase_status ->> nullif(regexp_replace((storage.foldername(name))[3], '^phase-', ''), '')::text)::boolean, false) = true
+      and substring((storage.foldername(name))[3] from '^phase-([1-5])-') is not null
+      and coalesce((t.phase_status ->> substring((storage.foldername(name))[3] from '^phase-([1-5])-'))::boolean, false) = true
   )
 );
 
