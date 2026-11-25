@@ -110,3 +110,25 @@
 .settings-inner-form .settings-field .password-field input{width:100%}
 .settings-card>.settings-section-title{margin-top:2px}
 @media(max-width:520px){.settings-avatar{width:64px;height:64px;flex-basis:64px}.settings-avatar-row{gap:12px}}
+
+.project-phases{margin-top:17px;padding:12px;border:1px solid rgba(160,176,220,.12);border-radius:13px;background:#0c1425}
+.phase-progress-head{display:flex;justify-content:space-between;align-items:center;font-size:10px;margin-bottom:8px;color:#dce4fa}
+.phase-progress-head span{color:#a99aff;font-size:9px}
+.phase-progress-track{height:6px;border-radius:20px;background:#26334d;overflow:hidden;margin-bottom:12px}
+.phase-progress-fill{height:100%;width:20%;border-radius:20px;background:linear-gradient(90deg,#8875ff,#59a5ff);box-shadow:0 0 12px #8272ff66}
+.phase-list{display:flex;flex-direction:column;gap:7px}
+.phase-item{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid rgba(160,176,220,.1);border-radius:10px;min-width:0}
+.phase-open{background:#8272ff0b;border-color:#8272ff40}
+.phase-locked{opacity:.55;background:#ffffff03}
+.phase-number{width:27px;height:27px;flex-shrink:0;border-radius:8px;background:#8272ff20;color:#b6aaff;display:grid;place-items:center;font-size:11px;font-weight:800}
+.phase-locked .phase-number{background:#29344a;color:#8b96ad}
+.phase-lock-symbol{font-size:12px}
+.phase-info{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.phase-info b{font-size:10px;color:#e4e9f8}
+.phase-info small{font-size:8px;color:#8491ad;white-space:normal}
+.phase-actions{display:flex;align-items:center;gap:5px}
+.phase-upload-btn{border:1px solid #8272ff55;background:#8272ff18;color:#c8beff;border-radius:8px;padding:7px 8px;display:flex;align-items:center;gap:5px;font-size:9px;white-space:nowrap}
+.phase-upload-btn:hover{background:#8272ff30}
+.phase-file-input{display:none}
+.phase-lock-label{font-size:8px;color:#8994aa;border:1px solid #8994aa33;padding:4px 7px;border-radius:20px}
+@media(max-width:520px){.project-phases{padding:9px}.phase-item{gap:7px;padding:7px}.phase-upload-btn{padding:6px;font-size:8px}}
